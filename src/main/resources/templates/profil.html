@@ -9,6 +9,7 @@
     <!-- Chaque champ invalide annonce son message d'erreur (aria-describedby), en plus de son aide éventuelle. -->
     <form class="formulaire" th:action="@{/profil}" th:object="${profileForm}" method="post" novalidate>
         <th:block th:replace="~{fragments :: choice(${choice})}"></th:block>
+        <th:block th:replace="~{fragments :: returnPage(${returnPage})}"></th:block>
 
         <div class="champ">
             <label for="lastName" th:text="#{profile.lastName}">Nom</label>

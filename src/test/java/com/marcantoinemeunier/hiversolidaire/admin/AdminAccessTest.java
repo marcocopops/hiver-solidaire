@@ -138,12 +138,14 @@ class AdminAccessTest {
     }
 
     @Test
-    void a_coordinator_lands_on_the_back_office_after_signing_in() throws Exception {
+    void a_coordinator_never_lands_on_the_back_office_after_signing_in() throws Exception {
+        // Cloudflare Access peut rediriger /admin vers un autre domaine, ce que la CSP (form-action 'self') bloque
+        // après l'envoi d'un formulaire : le back-office s'ouvre par le menu.
         var coordinator = volunteers.coordinator();
 
         var again = volunteers.signIn(coordinator.email(), false);
 
-        assertThat(again.landing()).isEqualTo("/admin");
+        assertThat(again.landing()).isEqualTo("/mes-inscriptions");
         assertThat(again.browser().get("/admin").getStatus()).isEqualTo(200);
     }
 }

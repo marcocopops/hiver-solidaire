@@ -73,8 +73,8 @@ public class HashedJdbcOneTimeTokenService implements OneTimeTokenService {
     }
 
     /**
-     * Adresse du jeton, sans le consommer, s'il est encore valable : la page « Me connecter » l'affiche masquée,
-     * pour qu'un bénévole qui ouvre le lien d'un tiers voie qu'il ne s'agit pas de son adresse.
+     * Adresse du jeton, sans le consommer, s'il est encore valable : la page « Confirmer la connexion » l'affiche
+     * masquée, pour qu'un bénévole qui ouvre le lien d'un tiers voie qu'il ne s'agit pas de son adresse.
      */
     public Optional<String> peekUsername(String value) {
         if (value == null || value.isEmpty() || value.length() > MAX_TOKEN_LENGTH) {

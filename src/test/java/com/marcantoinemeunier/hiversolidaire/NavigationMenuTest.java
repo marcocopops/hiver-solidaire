@@ -99,7 +99,7 @@ class NavigationMenuTest {
         var html = new Browser(mockMvc).get("/").getContentAsString();
 
         assertThat(labels(html)).containsExactly("Planning", "Me connecter");
-        assertThat(menu(html)).contains("href=\"/planning\"").contains("href=\"/connexion\"");
+        assertThat(menu(html)).contains("href=\"/planning\"").contains("href=\"/connexion?retour=accueil\"");
     }
 
     @Test

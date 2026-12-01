@@ -1,5 +1,6 @@
 package com.marcantoinemeunier.hiversolidaire.auth;
 
+import com.marcantoinemeunier.hiversolidaire.inscription.ReturnPage;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.ControllerAdvice;
@@ -43,6 +44,12 @@ class NavigationAdvice {
     String menuCurrent(HttpServletRequest request) {
         var entry = current(path(request));
         return entry == null ? null : entry.name();
+    }
+
+    /** Valeur de {@code retour} pour « Me connecter » ({@link ReturnPage}), ou {@code null} sans page où revenir. */
+    @ModelAttribute("signInReturn")
+    String signInReturn(HttpServletRequest request) {
+        return ReturnPage.of(path(request), request.getParameter("filtre")).map(ReturnPage::param).orElse(null);
     }
 
     static MenuEntry current(String path) {
