@@ -16,6 +16,7 @@
         <p th:text="${choice != null} ? #{login.intro.choice} : #{login.intro}">Saisissez votre adresse e-mail.</p>
         <form class="formulaire" th:action="@{/connexion}" method="post" novalidate>
             <th:block th:replace="~{fragments :: choice(${choice})}"></th:block>
+            <th:block th:replace="~{fragments :: returnPage(${returnPage})}"></th:block>
             <div class="champ">
                 <label for="email" th:text="#{login.email}">Adresse e-mail</label>
                 <input id="email" name="email" type="email" autocomplete="email" inputmode="email" required

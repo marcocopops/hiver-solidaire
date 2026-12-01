@@ -81,7 +81,7 @@ public class SecurityConfig {
                 // Page de santé pour la sonde externe : code de statut seulement (monitoring.PublicHealthController).
                 .requestMatchers(HttpMethod.GET, "/sante").permitAll()
                 .requestMatchers(HttpMethod.HEAD, "/sante").permitAll()
-                // Demande du lien, page « Me connecter » et consommation du jeton (POST protégé par CSRF).
+                // Demande du lien, page « Confirmer la connexion » et consommation du jeton (POST protégé par CSRF).
                 .requestMatchers(HttpMethod.GET, "/connexion", "/connexion/envoye", "/login/ott").permitAll()
                 .requestMatchers(HttpMethod.POST, "/connexion", "/login/ott").permitAll()
                 .requestMatchers(PathRequest.toStaticResources().atCommonLocations()).permitAll()

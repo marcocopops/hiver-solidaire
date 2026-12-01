@@ -2,6 +2,7 @@ package com.marcantoinemeunier.hiversolidaire.auth;
 
 import com.marcantoinemeunier.hiversolidaire.benevole.VolunteerService;
 import com.marcantoinemeunier.hiversolidaire.inscription.RegistrationChoice;
+import com.marcantoinemeunier.hiversolidaire.inscription.ReturnPage;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -10,12 +11,13 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.web.DefaultRedirectStrategy;
 import org.springframework.security.web.RedirectStrategy;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
+import org.springframework.web.util.UriComponentsBuilder;
 
 /**
  * Après la connexion : note l'heure de connexion (durée absolue de 30 jours), puis envoie vers le formulaire de
- * première connexion, vers la suite du choix fait sur le planning, vers le back-office pour un coordinateur, ou vers
- * « Mes inscriptions ». L'adresse de
- * redirection est toujours un chemin local reconstruit ici : aucune redirection ouverte.
+ * première connexion (qui garde le choix et la page de départ), ou vers la suite donnée par
+ * {@link ReturnPage#afterSignIn}. L'adresse de redirection est toujours un chemin local, jamais recopié de la
+ * requête : aucune redirection ouverte. Elle n'est jamais sous {@code /admin}, voir {@link ReturnPage}.
  */
 class LoginSuccessHandler implements AuthenticationSuccessHandler {
 
@@ -35,17 +37,16 @@ class LoginSuccessHandler implements AuthenticationSuccessHandler {
         var principal = (VolunteerPrincipal) authentication.getPrincipal();
         var choice = RegistrationChoice.parse(request.getParameter(RegistrationChoice.DAY_PARAM),
                 request.getParameter(RegistrationChoice.CHOICE_PARAM));
+        var returnPage = ReturnPage.parse(request.getParameter(ReturnPage.PARAM));
         String target;
-        if (!volunteers.profileCompleted(principal.id())) {
-            target = "/profil";
-        } else if (choice.isPresent()) {
-            target = "/inscription/confirmer";
-        } else if (principal.coordinator()) {
-            target = "/admin";
+        if (volunteers.profileCompleted(principal.id())) {
+            target = ReturnPage.afterSignIn(choice.orElse(null), returnPage.orElse(null));
         } else {
-            target = "/mes-inscriptions";
+            var profile = UriComponentsBuilder.fromPath("/profil");
+            choice.ifPresent(c -> c.appendTo(profile));
+            returnPage.ifPresent(page -> page.appendTo(profile));
+            target = profile.encode().build().toUriString();
         }
-        var finalTarget = target;
-        redirect.sendRedirect(request, response, choice.map(c -> c.appendTo(finalTarget)).orElse(target));
+        redirect.sendRedirect(request, response, target);
     }
 }
