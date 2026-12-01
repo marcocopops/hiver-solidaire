@@ -22,7 +22,8 @@
         <!-- Surcharge du BOM Spring Boot : 11.0.25 corrigeait 3 failles critiques (GHSA-9xv2-5v5q-p794,
              GHSA-gcx9-497g-6cp6, GHSA-h3x4-894j-xpx5) ; 11.0.27 corrigeait CVE-2026-76183, CVE-2026-101296 et
              CVE-2026-101356 (critiques) ; 11.0.29 corrige CVE-2026-116561 et CVE-2026-118028 (critiques).
-             À retirer quand Boot embarque Tomcat >= 11.0.29. -->
+             Passer à 11.0.30 dès sa sortie (CVE-2026-133325) et retirer alors l'exception de .grype.yaml.
+             Surcharge à retirer quand Boot embarque une version au moins égale à celle-ci. -->
         <tomcat.version>11.0.29</tomcat.version>
         <!-- Surcharge du BOM Spring Boot 4.1.1 (Jackson 3.1.5) : corrige les failles High de jackson-core et
              jackson-databind (GHSA-p6pp-m3f8-5c89, GHSA-7hhh-6rmp-j9qf, GHSA-q4xh-88c3-wmh7, GHSA-cxp5-3px4-pw24,
