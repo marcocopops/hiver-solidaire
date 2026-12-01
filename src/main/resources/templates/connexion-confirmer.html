@@ -11,6 +11,7 @@
     <form class="formulaire" th:action="@{/login/ott}" method="post">
         <input type="hidden" name="token" th:value="${token}">
         <th:block th:replace="~{fragments :: choice(${choice})}"></th:block>
+        <th:block th:replace="~{fragments :: returnPage(${returnPage})}"></th:block>
         <button class="bouton" type="submit" th:text="#{login.confirm.submit}">Me connecter</button>
     </form>
 </main>

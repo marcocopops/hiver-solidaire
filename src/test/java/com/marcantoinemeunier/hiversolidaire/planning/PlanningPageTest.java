@@ -187,7 +187,7 @@ class PlanningPageTest {
         var header = body.substring(body.indexOf("<header"), body.indexOf("</header>"));
 
         assertThat(header).contains("href=\"/\"").contains("Hiver Solidaire")
-                .contains("href=\"/connexion\"").contains("Me connecter")
+                .contains("href=\"/connexion?retour=planning\"").contains("Me connecter")
                 .contains("<h1>Planning de la saison</h1>")
                 .doesNotContain("Mes inscriptions").doesNotContain("deconnexion");
         assertThat(body).doesNotContain("href=\"/mes-inscriptions\"").doesNotContain("Retour à l’accueil");

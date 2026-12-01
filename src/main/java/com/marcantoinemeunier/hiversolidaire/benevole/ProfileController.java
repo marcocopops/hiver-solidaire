@@ -1,6 +1,7 @@
 package com.marcantoinemeunier.hiversolidaire.benevole;
 
 import com.marcantoinemeunier.hiversolidaire.inscription.RegistrationChoice;
+import com.marcantoinemeunier.hiversolidaire.inscription.ReturnPage;
 import jakarta.validation.Valid;
 import java.security.Principal;
 import java.util.UUID;
@@ -30,13 +31,16 @@ class ProfileController {
     String form(Principal principal,
             @RequestParam(name = RegistrationChoice.DAY_PARAM, required = false) String day,
             @RequestParam(name = RegistrationChoice.CHOICE_PARAM, required = false) String choiceParam,
+            @RequestParam(name = ReturnPage.PARAM, required = false) String returnParam,
             Model model) {
         var choice = RegistrationChoice.parse(day, choiceParam).orElse(null);
+        var returnPage = ReturnPage.parse(returnParam).orElse(null);
         if (volunteers.profileCompleted(volunteerId(principal))) {
-            return "redirect:" + next(choice);
+            return "redirect:" + ReturnPage.afterSignIn(choice, returnPage);
         }
         model.addAttribute("profileForm", new ProfileForm());
         model.addAttribute("choice", choice);
+        model.addAttribute("returnPage", returnPage);
         return "profil";
     }
 
@@ -45,13 +49,16 @@ class ProfileController {
             BindingResult binding,
             @RequestParam(name = RegistrationChoice.DAY_PARAM, required = false) String day,
             @RequestParam(name = RegistrationChoice.CHOICE_PARAM, required = false) String choiceParam,
+            @RequestParam(name = ReturnPage.PARAM, required = false) String returnParam,
             Model model) {
         var choice = RegistrationChoice.parse(day, choiceParam).orElse(null);
+        var returnPage = ReturnPage.parse(returnParam).orElse(null);
         var id = volunteerId(principal);
         if (volunteers.profileCompleted(id)) {
-            return "redirect:" + next(choice);
+            return "redirect:" + ReturnPage.afterSignIn(choice, returnPage);
         }
         model.addAttribute("choice", choice);
+        model.addAttribute("returnPage", returnPage);
         if (form.getPseudo() == null || form.getPseudo().isBlank()) {
             // Sans JavaScript, le pseudo arrive vide : on propose « prénom + initiale », libre, à confirmer. Une
             // donnée publique n'est jamais publiée sans que le bénévole l'ait vue.
@@ -76,12 +83,7 @@ class ProfileController {
             model.addAttribute("pseudoTaken", variant);
             return "profil";
         }
-        return "redirect:" + next(choice);
-    }
-
-    /** Suite du parcours : confirmation du choix fait sur le planning, sinon « Mes inscriptions ». */
-    private static String next(RegistrationChoice choice) {
-        return choice == null ? "/mes-inscriptions" : choice.appendTo("/inscription/confirmer");
+        return "redirect:" + ReturnPage.afterSignIn(choice, returnPage);
     }
 
     /** Le nom du principal est l'identifiant technique du bénévole (jamais son e-mail). */

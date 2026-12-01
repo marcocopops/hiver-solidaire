@@ -2,6 +2,7 @@ package com.marcantoinemeunier.hiversolidaire.auth;
 
 import com.marcantoinemeunier.hiversolidaire.benevole.EmailAddress;
 import com.marcantoinemeunier.hiversolidaire.inscription.RegistrationChoice;
+import com.marcantoinemeunier.hiversolidaire.inscription.ReturnPage;
 import com.marcantoinemeunier.hiversolidaire.notification.MagicLinkSender;
 import com.marcantoinemeunier.hiversolidaire.notification.RecipientGuard;
 import jakarta.servlet.http.HttpServletRequest;
@@ -19,7 +20,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.util.UriComponentsBuilder;
 
 /**
- * Demande du lien magique et page « Me connecter » (cahier des charges §6 étapes 2-3, ADR-0003).
+ * Demande du lien magique et page « Confirmer la connexion » (cahier des charges §6 étapes 2-3, ADR-0003).
  *
  * <p>La consommation du jeton reste au filtre de Spring Security ({@code POST /login/ott}). La génération passe
  * par ce contrôleur plutôt que par {@code /ott/generate} : validation de l'adresse, limites de débit avant la
@@ -54,9 +55,11 @@ class LoginController {
     @GetMapping("/connexion")
     String loginForm(@RequestParam(name = RegistrationChoice.DAY_PARAM, required = false) String day,
             @RequestParam(name = RegistrationChoice.CHOICE_PARAM, required = false) String choice,
+            @RequestParam(name = ReturnPage.PARAM, required = false) String returnParam,
             HttpServletRequest request, Model model) {
         model.addAttribute("invalidLink", request.getParameterMap().containsKey("lien-invalide"));
-        return form(model, RegistrationChoice.parse(day, choice).orElse(null), "");
+        return form(model, RegistrationChoice.parse(day, choice).orElse(null),
+                ReturnPage.parse(returnParam).orElse(null), "");
     }
 
     /**
@@ -69,17 +72,19 @@ class LoginController {
     String requestLink(@RequestParam(name = "email", defaultValue = "") String email,
             @RequestParam(name = RegistrationChoice.DAY_PARAM, required = false) String day,
             @RequestParam(name = RegistrationChoice.CHOICE_PARAM, required = false) String choiceParam,
+            @RequestParam(name = ReturnPage.PARAM, required = false) String returnParam,
             @RequestParam(name = TURNSTILE_FIELD, required = false) String turnstileToken,
             HttpServletRequest request, HttpServletResponse response, Model model) {
         var choice = RegistrationChoice.parse(day, choiceParam).orElse(null);
+        var returnPage = ReturnPage.parse(returnParam).orElse(null);
         if (!available()) {
             response.setStatus(HttpStatus.SERVICE_UNAVAILABLE.value());
-            return form(model, choice, email);
+            return form(model, choice, returnPage, email);
         }
         var normalized = EmailAddress.normalize(email);
         if (normalized.isEmpty()) {
             model.addAttribute("invalidEmail", true);
-            return form(model, choice, email);
+            return form(model, choice, returnPage, email);
         }
         if (!limits.allowIp(request.getRemoteAddr())) {
             response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
@@ -92,12 +97,12 @@ class LoginController {
             var unavailable = check == Turnstile.Outcome.UNAVAILABLE;
             response.setStatus(unavailable ? HttpStatus.SERVICE_UNAVAILABLE.value() : HttpStatus.BAD_REQUEST.value());
             model.addAttribute(unavailable ? "turnstileUnavailable" : "turnstileFailed", true);
-            return form(model, choice, email);
+            return form(model, choice, returnPage, email);
         }
         // Domaine réservé aux tests (M30) : ni jeton ni envoi, et la même réponse.
         if (guard.allows(normalized.get()) && limits.allowEmail(normalized.get())) {
             var token = tokens.generate(new GenerateOneTimeTokenRequest(normalized.get(), LINK_VALIDITY));
-            sender.send(normalized.get(), link(token.getTokenValue(), choice));
+            sender.send(normalized.get(), link(token.getTokenValue(), choice, returnPage));
         }
         return "redirect:/connexion/envoye";
     }
@@ -108,15 +113,16 @@ class LoginController {
     }
 
     /**
-     * Page « Me connecter » ouverte par le lien. Elle ne consomme pas le jeton : les filtres des messageries qui
-     * ouvrent les liens ne connectent personne (menace M2). Seul le POST de cette page, protégé par CSRF, connecte.
+     * Page « Confirmer la connexion » ouverte par le lien. Elle ne consomme pas le jeton : les filtres des messageries
+     * qui ouvrent les liens ne connectent personne (menace M2). Seul le POST de cette page, protégé par CSRF, connecte.
      * L'adresse du lien est affichée masquée : un bénévole qui ouvre le lien d'un tiers voit que ce n'est pas la
      * sienne, et ne se connecte pas au compte de ce tiers. Un lien expiré ou déjà utilisé le dit tout de suite.
      */
     @GetMapping("/login/ott")
     String confirmLogin(@RequestParam(name = "token", required = false) String token,
             @RequestParam(name = RegistrationChoice.DAY_PARAM, required = false) String day,
-            @RequestParam(name = RegistrationChoice.CHOICE_PARAM, required = false) String choice, Model model) {
+            @RequestParam(name = RegistrationChoice.CHOICE_PARAM, required = false) String choice,
+            @RequestParam(name = ReturnPage.PARAM, required = false) String returnParam, Model model) {
         if (token == null || token.isBlank()) {
             return "redirect:/connexion";
         }
@@ -127,11 +133,13 @@ class LoginController {
         model.addAttribute("token", token);
         model.addAttribute("maskedEmail", EmailAddress.mask(email.get()));
         model.addAttribute("choice", RegistrationChoice.parse(day, choice).orElse(null));
+        model.addAttribute("returnPage", ReturnPage.parse(returnParam).orElse(null));
         return "connexion-confirmer";
     }
 
-    private String form(Model model, RegistrationChoice choice, String email) {
+    private String form(Model model, RegistrationChoice choice, ReturnPage returnPage, String email) {
         model.addAttribute("choice", choice);
+        model.addAttribute("returnPage", returnPage);
         model.addAttribute("email", email);
         model.addAttribute("unavailable", !available());
         model.addAttribute("turnstileSiteKey", turnstile.siteKey());
@@ -144,10 +152,13 @@ class LoginController {
     }
 
     /** Lien construit sur l'origine configurée, jamais sur l'en-tête Host de la requête. */
-    private URI link(String token, RegistrationChoice choice) {
+    private URI link(String token, RegistrationChoice choice, ReturnPage returnPage) {
         var uri = UriComponentsBuilder.fromUriString(baseUrl).path("/login/ott").queryParam("token", token);
         if (choice != null) {
             choice.appendTo(uri);
+        }
+        if (returnPage != null) {
+            returnPage.appendTo(uri);
         }
         return uri.encode().build().toUri();
     }
