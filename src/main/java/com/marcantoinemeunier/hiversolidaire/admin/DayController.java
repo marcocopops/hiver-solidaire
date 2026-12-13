@@ -1,7 +1,7 @@
 package com.marcantoinemeunier.hiversolidaire.admin;
 
+import com.marcantoinemeunier.hiversolidaire.benevole.EmailAddress;
 import com.marcantoinemeunier.hiversolidaire.benevole.Pseudo;
-import com.marcantoinemeunier.hiversolidaire.benevole.ProfileForm;
 import com.marcantoinemeunier.hiversolidaire.benevole.VolunteerService;
 import com.marcantoinemeunier.hiversolidaire.inscription.RegistrationChoice;
 import com.marcantoinemeunier.hiversolidaire.inscription.RegistrationService;
@@ -255,20 +255,30 @@ class DayController {
         return "redirect:/admin/journee?jour=" + choice.day();
     }
 
-    // --- Nouveau bénévole sans e-mail ---
+    // --- Nouveau bénévole, avec ou sans e-mail (ADR-0017) ---
 
     @GetMapping("/admin/benevoles/nouveau")
     String newVolunteer(@RequestParam(name = DAY_PARAM, required = false) String dayParam, Model model) {
-        model.addAttribute("profileForm", new ProfileForm());
+        model.addAttribute("profileForm", new NewVolunteerForm());
         model.addAttribute("date", dayParam == null ? null : AdminSupport.date(dayParam).toString());
         return "admin/benevole-nouveau";
     }
 
     @PostMapping("/admin/benevoles/nouveau")
-    String createVolunteer(@Valid @ModelAttribute("profileForm") ProfileForm form, BindingResult binding,
+    String createVolunteer(@Valid @ModelAttribute("profileForm") NewVolunteerForm form, BindingResult binding,
             @RequestParam(name = DAY_PARAM, required = false) String dayParam, Principal principal, Model model) {
         var date = dayParam == null || dayParam.isBlank() ? null : AdminSupport.date(dayParam);
         model.addAttribute("date", date == null ? null : date.toString());
+        // Facultative ; si elle est saisie, même forme qu'à la connexion. Réaffichée normalisée.
+        Optional<String> email = Optional.empty();
+        if (form.getEmail() != null && !form.getEmail().isBlank()) {
+            email = EmailAddress.normalize(form.getEmail());
+            if (email.isEmpty()) {
+                binding.rejectValue("email", "admin.newVolunteer.error.email");
+            } else {
+                form.setEmail(email.get());
+            }
+        }
         if (form.getPseudo() == null || form.getPseudo().isBlank()) {
             // Même règle qu'au premier profil : un pseudo public n'est jamais publié sans avoir été vu.
             if (!binding.hasFieldErrors("lastName") && !binding.hasFieldErrors("firstName")) {
@@ -285,13 +295,16 @@ class DayController {
             return "admin/benevole-nouveau";
         }
         try {
-            var id = actions.createVolunteer(AdminSupport.coordinatorId(principal), form, pseudo.get());
+            var id = actions.createVolunteer(AdminSupport.coordinatorId(principal), form, pseudo.get(), email);
             return date == null ? "redirect:/admin/benevoles/" + id
                     : "redirect:/admin/inscriptions/nouvelle?jour=" + date + "&benevole=" + id;
         } catch (VolunteerService.PseudoTakenException e) {
             var variant = volunteers.freePseudo(pseudo.get());
             form.setPseudo(variant);
             model.addAttribute("pseudoTaken", variant);
+            return "admin/benevole-nouveau";
+        } catch (VolunteerService.EmailTakenException e) {
+            binding.rejectValue("email", "admin.newVolunteer.error.emailTaken");
             return "admin/benevole-nouveau";
         }
     }

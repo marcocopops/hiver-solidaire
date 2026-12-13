@@ -5,12 +5,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.marcantoinemeunier.hiversolidaire.Browser;
 import com.marcantoinemeunier.hiversolidaire.MutableClock;
 import com.marcantoinemeunier.hiversolidaire.RecordingMagicLinkSender;
+import com.marcantoinemeunier.hiversolidaire.RecordingMailTransport;
 import com.marcantoinemeunier.hiversolidaire.TestClockAndMailConfiguration;
 import com.marcantoinemeunier.hiversolidaire.TestCoordinatorEmails;
 import com.marcantoinemeunier.hiversolidaire.TestVolunteers;
 import com.marcantoinemeunier.hiversolidaire.TestVolunteers.SignedIn;
 import com.marcantoinemeunier.hiversolidaire.TestcontainersConfiguration;
+import com.marcantoinemeunier.hiversolidaire.notification.MailJobs;
 import com.marcantoinemeunier.hiversolidaire.planning.domain.ParisTime;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -61,6 +64,12 @@ class CoordinatorDayTest {
 
     @Autowired
     MutableClock clock;
+
+    @Autowired
+    RecordingMailTransport mails;
+
+    @Autowired
+    MailJobs jobs;
 
     TestVolunteers volunteers;
 
@@ -534,6 +543,95 @@ class CoordinatorDayTest {
                 existing.pseudo(), "phoneCountryCode", "+33", "phone", "0600000003");
         assertThat(taken.getContentAsString()).contains("Ce pseudo est déjà pris");
         assertThat(audits(coordinator.id(), "VOLUNTEER_CREATED")).isZero();
+    }
+
+    @Test
+    void a_volunteer_created_with_an_email_receives_confirmations_and_can_sign_in(CapturedOutput output)
+            throws Exception {
+        mails.clear();
+        var coordinator = volunteers.coordinator();
+        var browser = coordinator.browser();
+        browser.get("/admin/benevoles/nouveau?jour=" + LATER);
+        var pseudo = Browser.uniquePseudo();
+        var email = Browser.uniqueEmail();
+
+        var created = browser.post("/admin/benevoles/nouveau", "jour", LATER.toString(), "email",
+                "  " + email.toUpperCase() + " ", "lastName", "Zébulon", "firstName", "Philomène", "pseudo", pseudo,
+                "phoneCountryCode", "+33", "phone", "06 00 00 00 78");
+
+        var id = jdbc.queryForObject("SELECT id FROM volunteer WHERE pseudo = ?", UUID.class, pseudo);
+        assertThat(created.getRedirectedUrl())
+                .isEqualTo("/admin/inscriptions/nouvelle?jour=" + LATER + "&benevole=" + id);
+        assertThat(jdbc.queryForMap("SELECT email, reviewed_at FROM volunteer WHERE id = ?", id))
+                .containsEntry("email", email)
+                .hasEntrySatisfying("reviewed_at", value -> assertThat(value).isNotNull());
+        assertThat(audits(coordinator.id(), "VOLUNTEER_CREATED")).isEqualTo(1);
+        assertThat(browser.get("/admin/benevoles/" + id).getContentAsString()).contains(email);
+
+        browser.get(created.getRedirectedUrl() + "&choix=BREAKFAST");
+        browser.post("/admin/inscriptions/nouvelle", "jour", LATER.toString(), "benevole", id.toString(), "choix",
+                "BREAKFAST");
+        clock.advance(Duration.ofMinutes(11));
+        jobs.tick();
+        assertThat(mails.sentTo(email)).singleElement()
+                .satisfies(mail -> assertThat(mail.text()).contains("Enregistré par un coordinateur."));
+
+        // Le compte est retrouvé par son adresse : profil déjà rempli, aucun nouveau compte.
+        var signedIn = volunteers.signIn(email, false);
+        assertThat(signedIn.id()).isEqualTo(id);
+        assertThat(signedIn.pseudo()).isEqualTo(pseudo);
+        assertThat(signedIn.browser().get("/mon-compte").getContentAsString()).contains(email).contains(pseudo);
+        assertThat(output.getAll()).doesNotContain(email).doesNotContain("Zébulon").doesNotContain("600000078");
+    }
+
+    @Test
+    void a_new_volunteer_email_must_be_valid_and_unused() throws Exception {
+        var existing = volunteers.volunteer();
+        var coordinator = volunteers.coordinator();
+        var browser = coordinator.browser();
+        browser.get("/admin/benevoles/nouveau");
+        var pseudo = Browser.uniquePseudo();
+
+        var invalid = browser.post("/admin/benevoles/nouveau", "email", "Anne <anne@example.org>", "lastName",
+                "Martin", "firstName", "Anne", "pseudo", pseudo, "phoneCountryCode", "+33", "phone", "0600000004");
+        assertThat(invalid.getStatus()).isEqualTo(200);
+        assertThat(invalid.getContentAsString()).contains("Indiquez une adresse e-mail valide");
+
+        var taken = browser.post("/admin/benevoles/nouveau", "email", existing.email().toUpperCase(), "lastName",
+                "Martin", "firstName", "Anne", "pseudo", pseudo, "phoneCountryCode", "+33", "phone", "0600000004");
+        assertThat(taken.getStatus()).isEqualTo(200);
+        assertThat(taken.getContentAsString()).contains("Un bénévole a déjà cette adresse e-mail");
+
+        assertThat(audits(coordinator.id(), "VOLUNTEER_CREATED")).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM volunteer WHERE pseudo = ?", Integer.class, pseudo))
+                .isZero();
+    }
+
+    @Test
+    void an_account_left_without_a_profile_is_completed_by_the_coordinator() throws Exception {
+        var abandoned = volunteers.signIn(Browser.uniqueEmail(), false);
+        var browser = volunteers.coordinator().browser();
+        browser.get("/admin/benevoles/nouveau");
+        var pseudo = Browser.uniquePseudo();
+
+        var created = browser.post("/admin/benevoles/nouveau", "email", abandoned.email(), "lastName", "Martin",
+                "firstName", "Anne", "pseudo", pseudo, "phoneCountryCode", "+33", "phone", "0600000005");
+
+        assertThat(created.getRedirectedUrl()).isEqualTo("/admin/benevoles/" + abandoned.id());
+        assertThat(jdbc.queryForMap("SELECT pseudo, phone, profile_completed_at FROM volunteer WHERE email = ?",
+                abandoned.email())).containsEntry("pseudo", pseudo).containsEntry("phone", "+33600000005")
+                .hasEntrySatisfying("profile_completed_at", value -> assertThat(value).isNotNull());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM volunteer WHERE email = ?", Integer.class,
+                abandoned.email())).isEqualTo(1);
+    }
+
+    @Test
+    void the_volunteer_list_offers_to_add_a_volunteer() throws Exception {
+        var browser = volunteers.coordinator().browser();
+        assertThat(browser.get("/admin/benevoles").getContentAsString()).contains("Ajouter un nouveau bénévole")
+                .doesNotContain("Nouveau bénévole sans e-mail");
+        assertThat(browser.get("/admin/benevoles/nouveau").getContentAsString())
+                .contains("E-mail (facultatif)");
     }
 
     @Test

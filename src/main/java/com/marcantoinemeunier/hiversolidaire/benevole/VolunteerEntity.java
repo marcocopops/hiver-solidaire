@@ -18,7 +18,7 @@ public class VolunteerEntity {
     @Id
     private UUID id;
 
-    /** Nul seulement pour un compte supprimé (contrainte volunteer_deleted_is_anonymous). */
+    /** Nul pour un compte supprimé ou un bénévole inscrit par téléphone sans e-mail (V11). */
     @Column(name = "email")
     private String email;
 
@@ -58,16 +58,26 @@ public class VolunteerEntity {
     }
 
     /**
-     * Bénévole inscrit par téléphone par un coordinateur (S4b) : profil complet, sans e-mail, donc sans connexion
-     * possible. Vu d'office : c'est un coordinateur qui l'a créé.
+     * Bénévole créé par un coordinateur (S4b, ADR-0017) : profil complet. Sans e-mail, il ne peut pas se connecter ;
+     * avec, il reçoit les e-mails et peut se connecter par lien magique. Vu d'office : c'est un coordinateur qui l'a
+     * créé.
+     *
+     * @param email adresse normalisée, ou {@code null}
      */
-    static VolunteerEntity withoutEmail(String lastName, String firstName, String pseudo, String phone, Instant now) {
+    static VolunteerEntity byCoordinator(String email, String lastName, String firstName, String pseudo, String phone,
+            Instant now) {
         var volunteer = new VolunteerEntity();
         volunteer.id = UUID.randomUUID();
+        volunteer.email = email;
         volunteer.createdAt = now;
-        volunteer.completeProfile(lastName, firstName, pseudo, phone, false, now);
-        volunteer.reviewedAt = now;
+        volunteer.completeByCoordinator(lastName, firstName, pseudo, phone, now);
         return volunteer;
+    }
+
+    /** Profil rempli par un coordinateur, sans accord de recontact ; vu d'office. */
+    void completeByCoordinator(String lastName, String firstName, String pseudo, String phone, Instant now) {
+        completeProfile(lastName, firstName, pseudo, phone, false, now);
+        this.reviewedAt = now;
     }
 
     public UUID id() {

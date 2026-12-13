@@ -12,7 +12,7 @@
         </div>
         <button class="bouton" type="submit" th:text="#{admin.volunteers.searchSubmit}">Rechercher</button>
     </form>
-    <p><a th:href="@{/admin/benevoles/nouveau}" th:text="#{admin.volunteers.add}">Nouveau bénévole sans e-mail</a></p>
+    <p><a th:href="@{/admin/benevoles/nouveau}" th:text="#{admin.volunteers.add}">Ajouter un nouveau bénévole</a></p>
     <p th:if="${volunteers.isEmpty()}" th:text="#{admin.volunteers.none}">Aucun bénévole.</p>
     <div class="tableau-defilant" th:unless="${volunteers.isEmpty()}">
         <table class="tableau">
