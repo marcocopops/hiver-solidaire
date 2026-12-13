@@ -11,6 +11,11 @@ import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 /**
  * Aucun gabarit ne porte de style ni de script inline (la CSP les bloquerait, cahier des charges §8), ni de contenu
  * non échappé : tout passe par des classes, des fichiers statiques et {@code th:text}.
+ * <p>
+ * Seule exception : les e-mails peuvent porter des attributs {@code style}. Ils ne sont pas servis par l'appli (la CSP ne
+ * les concerne pas) et les messageries n'appliquent que les styles en ligne, ce qu'exige le bouton du lien de connexion.
+ * Ces styles sont fixes, sans donnée d'utilisateur ; balise {@code <style>}, script et contenu non échappé y restent
+ * interdits.
  */
 class TemplatesHaveNoInlineCodeTest {
 
@@ -29,8 +34,10 @@ class TemplatesHaveNoInlineCodeTest {
             var html = template.getContentAsString(StandardCharsets.UTF_8);
             var name = template.getFilename();
 
+            if (!isMail(template)) {
+                assertThat(html).as(name).doesNotContain("style=");
+            }
             assertThat(html).as(name)
-                    .doesNotContain("style=")
                     .doesNotContain("<style")
                     .doesNotContain("th:utext")
                     .doesNotContain("javascript:");

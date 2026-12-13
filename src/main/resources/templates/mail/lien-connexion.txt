@@ -1,0 +1,9 @@
+[(#{mail.greeting})]
+
+[(#{mail.magicLink.intro})]
+
+[(${link})]
+
+[(#{mail.magicLink.validity})]
+
+[(#{mail.magicLink.ignore})]
