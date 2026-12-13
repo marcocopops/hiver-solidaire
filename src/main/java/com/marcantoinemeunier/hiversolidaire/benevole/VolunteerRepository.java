@@ -33,13 +33,16 @@ interface VolunteerRepository extends Repository<VolunteerEntity, UUID> {
     @Query("select count(v) > 0 from VolunteerEntity v where lower(v.pseudo) = lower(:pseudo) and v.id <> :id")
     boolean pseudoTakenByOther(@Param("pseudo") String pseudo, @Param("id") UUID id);
 
-    /** Nouveaux bénévoles à signaler (§2) : profil rempli, compte actif, pas encore vus par un coordinateur. */
+    /**
+     * Nouveaux bénévoles à signaler (§2) : profil rempli après {@code since}, compte actif, pas encore vus par un
+     * coordinateur.
+     */
     @Query("""
             select v from VolunteerEntity v
-            where v.profileCompletedAt is not null and v.deletedAt is null and v.reviewedAt is null
+            where v.profileCompletedAt > :since and v.deletedAt is null and v.reviewedAt is null
             order by v.createdAt asc, v.id asc
             """)
-    List<VolunteerEntity> findToReview();
+    List<VolunteerEntity> findToReview(@Param("since") Instant since);
 
     /** Bénévoles actifs au profil rempli, par nom puis prénom : ceux qu'un coordinateur peut inscrire. */
     @Query("""
