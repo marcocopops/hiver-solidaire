@@ -30,7 +30,7 @@
                     <a th:href="@{/admin/benevoles/{id}(id=${volunteer.id})}"
                        th:text="${volunteer.lastName == null} ? #{admin.volunteers.noProfile} : ${volunteer.lastName} + ' ' + ${volunteer.firstName}">
                         Martin Anne</a>
-                    <strong th:if="${!volunteer.reviewed and volunteer.lastName != null}" th:text="#{admin.volunteers.new}">Nouveau</strong>
+                    <strong th:if="${volunteer.signalled}" th:text="#{admin.volunteers.new}">Nouveau</strong>
                 </td>
                 <td th:text="${volunteer.pseudo}">AnneM</td>
                 <td th:text="${volunteer.phone}">+33600000001</td>

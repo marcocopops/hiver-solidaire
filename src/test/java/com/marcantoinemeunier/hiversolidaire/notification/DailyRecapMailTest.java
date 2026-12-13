@@ -158,6 +158,28 @@ class DailyRecapMailTest {
     }
 
     @Test
+    void a_new_volunteer_is_in_one_recap_only() throws Exception {
+        clock.set(LocalDateTime.of(2027, 1, 4, 19, 59).atZone(ParisTime.ZONE).toInstant());
+        var late = volunteers.volunteer();
+
+        at(4, 20, 0);
+        at(5, 20, 0);
+
+        assertThat(mails.sentTo(coordinator).stream().filter(mail -> mail.subject().startsWith("Récap"))
+                .map(mail -> newVolunteers(mail.text())).toList())
+                .satisfiesExactly(
+                        first -> assertThat(first).contains(late.pseudo()),
+                        // 24 h 01 plus tard : il n'est plus nouveau.
+                        second -> assertThat(second).doesNotContain(late.pseudo()));
+    }
+
+    private static String newVolunteers(String text) {
+        var start = text.indexOf("== Nouveaux bénévoles à signaler ==");
+        assertThat(start).isNotNegative();
+        return text.substring(start, text.indexOf("Back-office :", start));
+    }
+
+    @Test
     void one_recap_a_day_even_after_a_restart() {
         at(4, 20, 0);
         at(4, 23, 0);

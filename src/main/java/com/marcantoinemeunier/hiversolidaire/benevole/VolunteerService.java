@@ -1,6 +1,8 @@
 package com.marcantoinemeunier.hiversolidaire.benevole;
 
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -10,6 +12,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class VolunteerService {
+
+    /**
+     * Durée pendant laquelle un bénévole est signalé comme nouveau après avoir rempli son profil, sauf si un
+     * coordinateur le marque « vu » avant : le récap de 20 h le cite une fois.
+     */
+    public static final Duration NEW_FOR = Duration.ofHours(24);
 
     /** Index unique de la migration V7. */
     private static final String PSEUDO_UNIQUE_INDEX = "volunteer_pseudo_unique";
@@ -120,10 +128,19 @@ public class VolunteerService {
         return candidate;
     }
 
-    /** Nouveaux bénévoles à signaler aux coordinateurs (§2), les plus anciens d'abord. */
+    /**
+     * Nouveaux bénévoles à signaler aux coordinateurs (§2), les plus anciens d'abord : profil rempli depuis moins de
+     * {@link #NEW_FOR}, pas encore vus.
+     */
     @Transactional(readOnly = true)
     public List<VolunteerContact> toReview() {
-        return volunteers.findToReview().stream().map(VolunteerEntity::toContact).toList();
+        var since = newSince();
+        return volunteers.findToReview(since).stream().map(v -> v.toContact(since)).toList();
+    }
+
+    /** Un profil rempli avant cet instant n'est plus signalé comme nouveau. */
+    private Instant newSince() {
+        return clock.instant().minus(NEW_FOR);
     }
 
     /**
@@ -141,7 +158,8 @@ public class VolunteerService {
     /** Coordonnées d'un bénévole actif (back-office), vide s'il n'existe pas ou que son compte est supprimé. */
     @Transactional(readOnly = true)
     public Optional<VolunteerContact> contact(UUID id) {
-        return volunteers.findById(id).filter(v -> !v.deleted()).map(VolunteerEntity::toContact);
+        var since = newSince();
+        return volunteers.findById(id).filter(v -> !v.deleted()).map(v -> v.toContact(since));
     }
 
     /**
@@ -156,13 +174,15 @@ public class VolunteerService {
             text = text.substring(0, 100);
         }
         var escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
-        return volunteers.search("%" + escaped + "%").stream().map(VolunteerEntity::toContact).toList();
+        var since = newSince();
+        return volunteers.search("%" + escaped + "%").stream().map(v -> v.toContact(since)).toList();
     }
 
     /** Bénévoles actifs au profil rempli, par nom : ceux qu'un coordinateur peut inscrire. */
     @Transactional(readOnly = true)
     public List<VolunteerContact> activeWithProfile() {
-        return volunteers.findActiveWithProfile().stream().map(VolunteerEntity::toContact).toList();
+        var since = newSince();
+        return volunteers.findActiveWithProfile().stream().map(v -> v.toContact(since)).toList();
     }
 
     /**

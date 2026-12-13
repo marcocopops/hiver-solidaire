@@ -8,6 +8,8 @@ import com.marcantoinemeunier.hiversolidaire.TestClockAndMailConfiguration;
 import com.marcantoinemeunier.hiversolidaire.TestCoordinatorEmails;
 import com.marcantoinemeunier.hiversolidaire.TestVolunteers;
 import com.marcantoinemeunier.hiversolidaire.TestcontainersConfiguration;
+import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -157,6 +159,32 @@ class DashboardTest {
                 SELECT count(*) FROM audit_log
                 WHERE coordinator_id = ? AND action = 'VOLUNTEER_REVIEWED' AND volunteer_id = ?
                 """, Integer.class, coordinator.id(), volunteer.id())).isEqualTo(1);
+    }
+
+    @Test
+    void a_new_volunteer_is_no_longer_signalled_24_hours_after_completing_their_profile() throws Exception {
+        // Profil rempli à l'heure de l'horloge de test.
+        var volunteer = volunteers.volunteer();
+
+        // Une session de coordinateur dure 8 h : se connecter après avoir avancé l'horloge.
+        clock.set(TestClockAndMailConfiguration.DURING_SEASON.plus(Duration.ofHours(24)).minusSeconds(60));
+        var browser = volunteers.coordinator().browser();
+        assertThat(browser.get("/admin").getContentAsString()).contains("/admin/benevoles/" + volunteer.id());
+        assertThat(browser.get("/admin/benevoles?q=" + volunteer.pseudo()).getContentAsString())
+                .contains(">Nouveau</strong>");
+        assertThat(browser.get("/admin/benevoles/" + volunteer.id()).getContentAsString())
+                .contains("Nouveau bénévole");
+
+        clock.set(TestClockAndMailConfiguration.DURING_SEASON.plus(Duration.ofHours(24)));
+        browser = volunteers.coordinator().browser();
+        assertThat(browser.get("/admin").getContentAsString()).doesNotContain("/admin/benevoles/" + volunteer.id());
+        assertThat(browser.get("/admin/benevoles?q=" + volunteer.pseudo()).getContentAsString())
+                .contains(volunteer.pseudo()).doesNotContain(">Nouveau</strong>");
+        assertThat(browser.get("/admin/benevoles/" + volunteer.id()).getContentAsString())
+                .doesNotContain("Nouveau bénévole").doesNotContain("/admin/benevoles/vu");
+        // Rien n'est écrit : l'état se calcule à la lecture, « vu » reste réservé aux coordinateurs.
+        assertThat(jdbc.queryForObject("SELECT reviewed_at FROM volunteer WHERE id = ?", Timestamp.class,
+                volunteer.id())).isNull();
     }
 
     @Test

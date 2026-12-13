@@ -17,7 +17,7 @@
         <dt th:text="#{account.email}">Adresse e-mail</dt>
         <dd th:text="${volunteer.email != null} ? ${volunteer.email} : #{admin.noEmail}">anne@example.org</dd>
     </dl>
-    <th:block th:if="${!volunteer.reviewed and profileCompleted}">
+    <th:block th:if="${volunteer.signalled}">
         <p class="bandeau" th:text="#{admin.volunteer.isNew}">Nouveau bénévole.</p>
         <form th:action="@{/admin/benevoles/vu}" method="post">
             <input type="hidden" name="benevole" th:value="${volunteer.id}">

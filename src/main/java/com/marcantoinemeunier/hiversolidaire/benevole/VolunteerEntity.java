@@ -86,8 +86,18 @@ public class VolunteerEntity {
         return new Account(email, lastName, firstName, pseudo, phone, recontactNextSeason);
     }
 
-    VolunteerContact toContact() {
-        return new VolunteerContact(id, lastName, firstName, pseudo, phone, email, createdAt, reviewedAt != null);
+    /** @param newSince début de la période de signalement : un profil rempli avant n'est plus nouveau */
+    VolunteerContact toContact(Instant newSince) {
+        return new VolunteerContact(id, lastName, firstName, pseudo, phone, email, createdAt, isNew(newSince));
+    }
+
+    /**
+     * Nouveau bénévole à signaler (§2) : profil rempli après {@code newSince}, compte actif, pas encore vu par un
+     * coordinateur. Même condition que {@link VolunteerRepository#findToReview(Instant)}.
+     */
+    private boolean isNew(Instant newSince) {
+        return profileCompletedAt != null && profileCompletedAt.isAfter(newSince) && deletedAt == null
+                && reviewedAt == null;
     }
 
     public boolean deleted() {
