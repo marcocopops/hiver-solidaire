@@ -4,10 +4,17 @@
 <body>
 <header th:replace="~{fragments :: entete(#{admin.newVolunteer.title}, true)}"></header>
 <main class="page page--large">
-    <p th:text="#{admin.newVolunteer.intro}">Pour un bénévole qui s’inscrit par téléphone.</p>
+    <p th:text="#{admin.newVolunteer.intro}">Pour un bénévole qui ne s’inscrit pas lui-même.</p>
 
     <form class="formulaire" th:action="@{/admin/benevoles/nouveau}" th:object="${profileForm}" method="post" novalidate>
         <input type="hidden" name="jour" th:if="${date != null}" th:value="${date}">
+
+        <label for="email" th:text="#{admin.newVolunteer.email}">E-mail (facultatif)</label>
+        <input id="email" type="email" autocomplete="off" maxlength="254" spellcheck="false" autocapitalize="off"
+               th:field="*{email}" aria-describedby="email-hint"
+               th:attr="aria-invalid=${#fields.hasErrors('email')} ? 'true' : 'false'">
+        <p class="aide" id="email-hint" th:text="#{admin.newVolunteer.email.hint}">Vérifiez l’adresse.</p>
+        <p class="erreur" th:if="${#fields.hasErrors('email')}" th:errors="*{email}">E-mail.</p>
 
         <label for="lastName" th:text="#{profile.lastName}">Nom</label>
         <input id="lastName" type="text" autocomplete="family-name" required maxlength="100" th:field="*{lastName}"

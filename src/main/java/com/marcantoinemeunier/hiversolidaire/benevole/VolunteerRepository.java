@@ -13,6 +13,8 @@ interface VolunteerRepository extends Repository<VolunteerEntity, UUID> {
 
     Optional<VolunteerEntity> findById(UUID id);
 
+    Optional<VolunteerEntity> findByEmail(String email);
+
     @Query("select v.id from VolunteerEntity v where v.email = :email")
     Optional<UUID> findIdByEmail(@Param("email") String email);
 

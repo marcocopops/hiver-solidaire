@@ -147,13 +147,15 @@ class CoordinatorActions {
     }
 
     /**
-     * Nouveau bénévole sans e-mail, inscrit par téléphone.
+     * Nouveau bénévole, avec ou sans e-mail (ADR-0017).
      *
+     * @param email adresse normalisée, ou vide pour un bénévole inscrit par téléphone
      * @throws VolunteerService.PseudoTakenException si le pseudo est déjà pris
+     * @throws VolunteerService.EmailTakenException si un bénévole a déjà cette adresse
      */
     @Transactional
-    UUID createVolunteer(UUID coordinatorId, ProfileForm form, String pseudo) {
-        var id = volunteers.createWithoutEmail(form, pseudo);
+    UUID createVolunteer(UUID coordinatorId, ProfileForm form, String pseudo, Optional<String> email) {
+        var id = volunteers.createByCoordinator(form, pseudo, email);
         audit.record(coordinatorId, Action.VOLUNTEER_CREATED, Target.volunteer(id));
         return id;
     }

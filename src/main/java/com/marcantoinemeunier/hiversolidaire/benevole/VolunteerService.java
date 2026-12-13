@@ -23,6 +23,9 @@ public class VolunteerService {
     /** Index unique de la migration V7. */
     private static final String PSEUDO_UNIQUE_INDEX = "volunteer_pseudo_unique";
 
+    /** Contrainte unique de la migration V4. */
+    private static final String EMAIL_UNIQUE_CONSTRAINT = "volunteer_email_unique";
+
     private final VolunteerRepository volunteers;
     private final Clock clock;
 
@@ -115,6 +118,9 @@ public class VolunteerService {
             if (cause != null && cause.contains(PSEUDO_UNIQUE_INDEX)) {
                 throw new PseudoTakenException();
             }
+            if (cause != null && cause.contains(EMAIL_UNIQUE_CONSTRAINT)) {
+                throw new EmailTakenException();
+            }
             throw e;
         }
     }
@@ -187,19 +193,32 @@ public class VolunteerService {
     }
 
     /**
-     * Bénévole inscrit par téléphone par un coordinateur, sans e-mail (§6 « Fiche soirée ») : mêmes règles de nom, de
-     * prénom, de pseudo et de téléphone qu'au premier profil. Il ne peut pas se connecter.
+     * Bénévole créé par un coordinateur (§6 « Fiche soirée », ADR-0017) : mêmes règles de nom, de prénom, de pseudo et
+     * de téléphone qu'au premier profil. Sans e-mail, il ne peut pas se connecter ; avec, il reçoit les e-mails et
+     * se connecte par lien magique, son profil déjà rempli. Un compte de cette adresse resté sans profil (connexion
+     * commencée puis abandonnée) est complété plutôt que refusé.
      *
      * @param pseudo pseudo déjà normalisé par {@link Pseudo#normalize(String)}
+     * @param email adresse déjà normalisée par {@link EmailAddress#normalize(String)}, ou vide
      * @throws PseudoTakenException si le pseudo est déjà pris
+     * @throws EmailTakenException si un bénévole au profil rempli a déjà cette adresse
      */
     @Transactional
-    public UUID createWithoutEmail(ProfileForm form, String pseudo) {
+    public UUID createByCoordinator(ProfileForm form, String pseudo, Optional<String> email) {
         if (volunteers.pseudoTaken(pseudo)) {
             throw new PseudoTakenException();
         }
-        var volunteer = VolunteerEntity.withoutEmail(form.normalizedLastName(), form.normalizedFirstName(), pseudo,
-                form.normalizedPhone(), clock.instant());
+        var now = clock.instant();
+        var existing = email.flatMap(volunteers::findByEmail);
+        if (existing.filter(VolunteerEntity::profileCompleted).isPresent()) {
+            throw new EmailTakenException();
+        }
+        var volunteer = existing.orElseGet(() -> VolunteerEntity.byCoordinator(email.orElse(null),
+                form.normalizedLastName(), form.normalizedFirstName(), pseudo, form.normalizedPhone(), now));
+        if (existing.isPresent()) {
+            volunteer.completeByCoordinator(form.normalizedLastName(), form.normalizedFirstName(), pseudo,
+                    form.normalizedPhone(), now);
+        }
         saveCheckingPseudo(volunteer);
         return volunteer.id();
     }
@@ -223,5 +242,9 @@ public class VolunteerService {
 
     /** Le pseudo vient d'être pris par un autre bénévole. */
     public static class PseudoTakenException extends RuntimeException {
+    }
+
+    /** Un bénévole au profil rempli a déjà cette adresse e-mail. */
+    public static class EmailTakenException extends RuntimeException {
     }
 }

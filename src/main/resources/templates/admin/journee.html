@@ -14,7 +14,7 @@
         <a class="bouton bouton--petit" th:href="@{/admin/inscriptions/nouvelle(jour=${date})}"
            th:text="#{admin.day.register}">Inscrire un bénévole</a>
         <a class="bouton bouton--petit bouton--secondaire" th:href="@{/admin/benevoles/nouveau(jour=${date})}"
-           th:text="#{admin.day.newVolunteer}">Nouveau bénévole sans e-mail</a>
+           th:text="#{admin.day.newVolunteer}">Inscrire un nouveau bénévole</a>
     </p>
 
     <section th:each="section : ${sections}">
