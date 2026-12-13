@@ -15,7 +15,7 @@ class NavigationAdvice {
 
     /** Entrées du menu qu'une page peut marquer comme en cours ({@code aria-current="page"}). */
     enum MenuEntry {
-        PLANNING, SIGN_IN, MY_REGISTRATIONS, MY_ACCOUNT, DASHBOARD, VOLUNTEERS, SEASON, EXPORTS
+        PLANNING, SIGN_IN, MY_REGISTRATIONS, MY_ACCOUNT, DASHBOARD, EDIT_PLANNING, VOLUNTEERS, SEASON, EXPORTS
     }
 
     @ModelAttribute("signedIn")
@@ -65,6 +65,9 @@ class NavigationAdvice {
         if (under(path, "/mon-compte")) {
             return MenuEntry.MY_ACCOUNT;
         }
+        if (path.equals("/admin/journee")) {
+            return MenuEntry.EDIT_PLANNING;
+        }
         if (under(path, "/admin/benevoles")) {
             return MenuEntry.VOLUNTEERS;
         }
@@ -74,7 +77,7 @@ class NavigationAdvice {
         if (under(path, "/admin/exports")) {
             return MenuEntry.EXPORTS;
         }
-        // Autres pages du back-office (journée, inscriptions, alertes) : le tableau de bord.
+        // Autres pages du back-office (inscriptions, alertes) : le tableau de bord.
         return isAdmin(path) ? MenuEntry.DASHBOARD : null;
     }
 

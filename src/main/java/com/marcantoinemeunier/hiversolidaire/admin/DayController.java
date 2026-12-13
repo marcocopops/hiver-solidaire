@@ -85,9 +85,19 @@ class DayController {
             boolean pickupWithoutMeal, List<String> doublePresences) {
     }
 
+    /**
+     * Sans jour (entrée « Éditer le planning » du menu, ou champ de date vidé) : aujourd'hui, ramené à la première ou à
+     * la dernière journée de la saison si elle n'a pas commencé ou est finie.
+     */
     @GetMapping("/admin/journee")
-    String day(@RequestParam(name = DAY_PARAM) String dayParam, Model model) {
-        var date = AdminSupport.date(dayParam);
+    String day(@RequestParam(name = DAY_PARAM, required = false) String dayParam, Model model) {
+        var season = planning.currentSeason().orElseThrow(AdminSupport.NotFoundException::new).toDomain();
+        // Journées de la saison (ADR-0009) : du soir de la première soirée au petit-déjeuner de la dernière.
+        var firstDay = season.firstEvening();
+        var lastDay = season.lastEvening().plusDays(1);
+        var date = dayParam == null || dayParam.isBlank()
+                ? clamp(planning.today(), firstDay, lastDay)
+                : AdminSupport.date(dayParam);
         var window = planning.load(date.minusDays(1), date.plusDays(1)).orElseThrow(AdminSupport.NotFoundException::new);
         var day = window.day(date).orElseThrow(AdminSupport.NotFoundException::new);
         var sections = new ArrayList<Section>();
@@ -104,7 +114,13 @@ class DayController {
         model.addAttribute("sections", sections);
         model.addAttribute("previous", window.day(date.minusDays(1)).map(d -> d.date().toString()).orElse(null));
         model.addAttribute("next", window.day(date.plusDays(1)).map(d -> d.date().toString()).orElse(null));
+        model.addAttribute("firstDay", firstDay.toString());
+        model.addAttribute("lastDay", lastDay.toString());
         return "admin/journee";
+    }
+
+    private static LocalDate clamp(LocalDate date, LocalDate min, LocalDate max) {
+        return date.isBefore(min) ? min : date.isAfter(max) ? max : date;
     }
 
     private Section section(String titleKey, Day day, Evening evening, List<Post> posts,

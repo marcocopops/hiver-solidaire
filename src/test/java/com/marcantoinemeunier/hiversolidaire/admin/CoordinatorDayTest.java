@@ -137,6 +137,36 @@ class CoordinatorDayTest {
     }
 
     @Test
+    void a_date_field_moves_between_the_days_of_the_season() throws Exception {
+        var html = volunteers.coordinator().browser().get("/admin/journee?jour=" + LATER).getContentAsString();
+
+        // Formulaire GET vers la même page : le jour choisi, borné aux journées de la saison d'exemple (soirée du
+        // 4 janvier, petit-déjeuner du 21 mars) ; « Afficher » sert sans JavaScript.
+        var form = html.substring(html.indexOf("<form id=\"choix-jour\""));
+        form = form.substring(0, form.indexOf("</form>"));
+        assertThat(form).contains("action=\"/admin/journee\"").contains("method=\"get\"")
+                .contains("type=\"date\"").contains("name=\"jour\"").contains("value=\"" + LATER + "\"")
+                .contains("min=\"2027-01-04\"").contains("max=\"2027-03-21\"")
+                .contains("Afficher");
+        assertThat(html).contains("src=\"/js/journee.js\"");
+    }
+
+    @Test
+    void without_a_day_the_sheet_opens_on_today_or_the_nearest_day_of_the_season() throws Exception {
+        at(clock, LocalDate.of(2027, 2, 10), 12);
+        assertThat(volunteers.coordinator().browser().get("/admin/journee").getContentAsString())
+                .contains("Journée du Mer. 10 févr.").contains("value=\"2027-02-10\"");
+
+        at(clock, LocalDate.of(2026, 12, 20), 12);
+        assertThat(volunteers.coordinator().browser().get("/admin/journee").getContentAsString())
+                .contains("value=\"2027-01-04\"");
+
+        at(clock, LocalDate.of(2027, 4, 15), 12);
+        assertThat(volunteers.coordinator().browser().get("/admin/journee").getContentAsString())
+                .contains("value=\"2027-03-21\"");
+    }
+
+    @Test
     void an_unknown_or_malformed_day_is_not_found() throws Exception {
         var browser = volunteers.coordinator().browser();
 

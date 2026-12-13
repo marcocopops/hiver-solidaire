@@ -129,7 +129,7 @@ class AdminAccessTest {
     @Test
     void the_back_office_links_are_shown_to_coordinators_only() throws Exception {
         assertThat(volunteers.coordinator().browser().get("/mes-inscriptions").getContentAsString())
-                .contains("href=\"/admin\"").contains("href=\"/admin/benevoles\"")
+                .contains("href=\"/admin\"").contains("href=\"/admin/journee\"").contains("href=\"/admin/benevoles\"")
                 .contains("href=\"/admin/saison\"").contains("href=\"/admin/exports\"");
         var volunteer = volunteers.volunteer().browser();
         for (var path : List.of("/", "/planning", "/mes-inscriptions", "/mon-compte")) {
