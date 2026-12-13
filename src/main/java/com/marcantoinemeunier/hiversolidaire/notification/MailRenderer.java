@@ -13,7 +13,8 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 
 /**
  * Rendu des e-mails en texte brut ({@code templates/mail/*.txt}) et en HTML simple ({@code templates/mail/*.html},
- * {@code th:text} seulement, sans style ni script). Les textes viennent de {@code messages.properties}.
+ * {@code th:text} seulement, sans script ; styles en ligne seulement pour le bouton du lien de connexion, que les
+ * messageries n'afficheraient pas autrement). Les textes viennent de {@code messages.properties}.
  * <p>
  * Le moteur est propre aux e-mails et n'est pas déclaré comme bean : un second {@code ISpringTemplateEngine} remplacerait
  * celui que Spring Boot configure pour les pages.
