@@ -20,6 +20,7 @@ class NotificationConfigTest {
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withUserConfiguration(NotificationConfig.class)
             .withBean("messageSource", StaticMessageSource.class)
+            .withBean(MailRenderer.class)
             .withPropertyValues("app.mail.from=hiver-solidaire@example.org");
 
     @Test

@@ -22,13 +22,13 @@ class NotificationConfig {
     /** SMTP si {@code MAIL_HOST} est renseigné, sinon envoi indisponible (l'appli démarre quand même). */
     @Bean
     MagicLinkSender magicLinkSender(@Value("${spring.mail.host:}") String host,
-            ObjectProvider<JavaMailSender> mailSender, MessageSource messages,
+            ObjectProvider<JavaMailSender> mailSender, MessageSource messages, ObjectProvider<MailRenderer> renderer,
             @Value("${app.mail.from}") String from) {
         if (!smtpConfigured(host, mailSender)) {
             LOG.warn("No SMTP host configured: magic link login is unavailable");
             return new UnavailableMagicLinkSender();
         }
-        return new SmtpMagicLinkSender(mailSender.getObject(), messages, sender(requiredFrom(from), messages));
+        return new SmtpMagicLinkSender(mailSender.getObject(), renderer.getObject(), sender(requiredFrom(from), messages));
     }
 
     /** Même canal pour les e-mails automatiques (ADR-0012) : sans SMTP, ils attendent puis expirent. */
