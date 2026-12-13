@@ -29,9 +29,10 @@ updates:
       default-days: 7
       semver-patch-days: 3
     ignore:
-      # Le runtime reste en Java 21 (LTS) : un changement de version majeure se décide à la main.
+      # Le runtime reste en Java 21 (LTS) : un changement de version majeure se décide à la main. Borne explicite :
+      # avec des tags comme 21.0.12.1_1-jre-alpine, « version-update:semver-major » laissait passer 24, puis 23 (#41, #46).
       - dependency-name: "eclipse-temurin"
-        update-types: ["version-update:semver-major"]
+        versions: [">= 22"]
   # Images des fichiers Compose : PostgreSQL et Mailpit (développement), PostgreSQL et restic (production).
   - package-ecosystem: docker-compose
     directories: ["/", "/deploy"]
