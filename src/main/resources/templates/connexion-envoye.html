@@ -4,11 +4,15 @@
 <body>
 <header th:replace="~{fragments :: entete(#{login.sent.title}, false)}"></header>
 <main class="page">
-    <p class="lead" th:text="#{login.sent.text}">Si cette adresse est valide, vous allez recevoir un lien.</p>
-    <p th:text="#{login.sent.otherDevice}">Vous pouvez ouvrir le lien sur un autre appareil.</p>
-    <p th:text="#{login.sent.nothing}">Rien reçu ?</p>
-    <p><a class="bouton bouton--secondaire" th:href="@{/connexion}" th:text="#{login.sent.again}">
-        Demander un nouveau lien</a></p>
+    <p class="lead envoye-consigne" th:text="#{login.sent.text}">Nous venons de vous envoyer un lien de connexion.</p>
+    <p class="lead" th:text="#{login.sent.spam}">Si vous ne trouvez pas le mail, vérifiez dans les courriers indésirables.</p>
+    <div class="envoye-details">
+        <p th:text="#{login.sent.validity}">Le lien est valable 15 minutes.</p>
+        <p th:text="#{login.sent.otherDevice}">Vous pouvez ouvrir le lien sur un autre appareil.</p>
+        <p><span th:text="#{login.sent.again.before}">Si vous n’avez pas reçu de lien, demandez-en un nouveau en cliquant</span>
+            <a th:href="@{/connexion}" th:text="#{login.sent.again.link}">ici</a><span
+                    th:text="#{login.sent.again.after}">.</span></p>
+    </div>
 </main>
 <footer th:replace="~{fragments :: pied}"></footer>
 </body>

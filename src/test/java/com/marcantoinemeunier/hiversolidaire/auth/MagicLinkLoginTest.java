@@ -197,7 +197,7 @@ class MagicLinkLoginTest {
         assertThat(forKnown.getRedirectedUrl()).isEqualTo(forUnknown.getRedirectedUrl())
                 .isEqualTo("/connexion/envoye");
         var sentPage = new Browser(mockMvc).get("/connexion/envoye").getContentAsString();
-        assertThat(sentPage).contains("Si cette adresse est valide").doesNotContain("@example.org");
+        assertThat(sentPage).contains("Nous venons de vous envoyer par mail un lien de connexion").doesNotContain("@example.org");
     }
 
     private MockHttpServletResponse demand(String email) throws Exception {

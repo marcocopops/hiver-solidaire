@@ -484,6 +484,23 @@ a:hover {
     font-size: 1.25rem;
 }
 
+/* Page « lien envoyé » : la consigne d'abord, les détails et le renvoi d'un lien en petit. */
+.envoye-consigne {
+    font-weight: 700;
+}
+
+.envoye-details {
+    margin-top: var(--esp-8);
+    color: var(--texte-secondaire);
+    font-size: 0.875rem;
+}
+
+.envoye-details a {
+    color: var(--texte-secondaire);
+    font-weight: 700;
+    text-decoration: underline;
+}
+
 /* Page d'accueil : les trois façons de participer, une carte chacune. */
 .facons {
     display: flex;
