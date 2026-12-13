@@ -124,9 +124,9 @@ class NavigationMenuTest {
         var html = volunteers.coordinator().browser().get("/planning").getContentAsString();
 
         assertThat(labels(html)).containsExactly("Planning", "Mes inscriptions", "Mon compte", "Tableau de bord",
-                "Bénévoles", "Saison", "Exports", "Se déconnecter");
+                "Éditer le planning", "Bénévoles", "Saison", "Exports", "Se déconnecter");
         assertThat(entries(html).stream().filter(Entry::coordinator).map(Entry::label))
-                .containsExactly("Tableau de bord", "Bénévoles", "Saison", "Exports");
+                .containsExactly("Tableau de bord", "Éditer le planning", "Bénévoles", "Saison", "Exports");
         assertThat(menu(html)).contains("href=\"/admin\"").contains("href=\"/admin/benevoles\"")
                 .contains("href=\"/admin/saison\"").contains("href=\"/admin/exports\"");
     }
@@ -148,8 +148,12 @@ class NavigationMenuTest {
         assertThat(current(coordinator.get("/admin/saison/nouvelle").getContentAsString()))
                 .containsExactly("Saison");
         assertThat(current(coordinator.get("/admin/exports").getContentAsString())).containsExactly("Exports");
-        // Pages du back-office sans entrée propre (journée, inscriptions…) : le tableau de bord.
         assertThat(current(coordinator.get("/admin/journee?jour=2027-01-13").getContentAsString()))
+                .containsExactly("Éditer le planning");
+        assertThat(current(coordinator.get("/admin/journee").getContentAsString()))
+                .containsExactly("Éditer le planning");
+        // Pages du back-office sans entrée propre (actions sur les inscriptions…) : le tableau de bord.
+        assertThat(current(coordinator.get("/admin/inscriptions/nouvelle?jour=2027-01-13").getContentAsString()))
                 .containsExactly("Tableau de bord");
     }
 

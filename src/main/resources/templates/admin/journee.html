@@ -5,11 +5,20 @@
 <header th:replace="~{fragments :: entete(#{admin.day.title(${label})}, true)}"></header>
 <main class="page page--large">
     <p th:replace="~{admin/fragments :: done}"></p>
-    <p><span th:class="'statut journee--' + ${statusKey}" th:text="#{${'planning.status.' + statusKey}}">Besoins</span></p>
+    <!-- Choix de la journée : un changement de date ouvre la journée (journee.js) ; sans JavaScript, « Afficher »
+         envoie le formulaire en GET. -->
+    <form id="choix-jour" class="formulaire formulaire--ligne" th:action="@{/admin/journee}" method="get">
+        <div>
+            <label for="jour" th:text="#{admin.day.date}">Journée</label>
+            <input id="jour" type="date" name="jour" required th:value="${date}" th:min="${firstDay}" th:max="${lastDay}">
+        </div>
+        <button class="bouton bouton--secondaire sans-js" type="submit" th:text="#{admin.day.show}">Afficher</button>
+    </form>
     <p class="actions">
         <a th:if="${previous != null}" th:href="@{/admin/journee(jour=${previous})}" th:text="#{admin.day.previous}">Précédente</a>
         <a th:if="${next != null}" th:href="@{/admin/journee(jour=${next})}" th:text="#{admin.day.next}">Suivante</a>
     </p>
+    <p><span th:class="'statut journee--' + ${statusKey}" th:text="#{${'planning.status.' + statusKey}}">Besoins</span></p>
     <p class="actions">
         <a class="bouton bouton--petit" th:href="@{/admin/inscriptions/nouvelle(jour=${date})}"
            th:text="#{admin.day.register}">Inscrire un bénévole</a>
@@ -71,5 +80,6 @@
     </section>
 </main>
 <footer th:replace="~{fragments :: pied}"></footer>
+<script th:src="@{/js/journee.js}" defer></script>
 </body>
 </html>
