@@ -15,7 +15,8 @@ public class VolunteerService {
 
     /**
      * Durée pendant laquelle un bénévole est signalé comme nouveau après avoir rempli son profil, sauf si un
-     * coordinateur le marque « vu » avant : le récap de 20 h le cite une fois.
+     * coordinateur le marque « vu » avant. Pendant la saison, le récap de 20 h le cite une fois ; un profil rempli hors
+     * saison (pas de récap) n'est signalé qu'au back-office (cahier des charges §6).
      */
     public static final Duration NEW_FOR = Duration.ofHours(24);
 
