@@ -5,6 +5,8 @@ updates:
     schedule:
       interval: weekly
     # Délai avant de proposer une nouvelle version : 3 jours pour les correctifs, 7 pour le reste.
+    # « semver-patch-days » n'est accepté que pour Maven ici : ailleurs (github-actions, docker, docker-compose), GitHub
+    # rejette tout le fichier et garde l'ancienne configuration, sans faire échouer la CI.
     # Les mises à jour de sécurité (avis GitHub sur une dépendance Maven) ne sont pas retardées par le cooldown.
     cooldown:
       default-days: 7
@@ -15,7 +17,6 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
-      semver-patch-days: 3
   # Images Docker (Dockerfile). Les images sont épinglées par un tag versionné et une empreinte
   # (21.0.12.1_1-jre-alpine@sha256:…) : avec un tag sans version (21-jre-alpine), le registre ne donne que l'empreinte
   # du jour ; republiée plus d'une fois par semaine, elle n'aurait jamais 7 jours et le cooldown bloquerait tout.
@@ -27,10 +28,8 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
-      semver-patch-days: 3
     ignore:
-      # Le runtime reste en Java 21 (LTS) : un changement de version majeure se décide à la main. Borne explicite :
-      # avec des tags comme 21.0.12.1_1-jre-alpine, « version-update:semver-major » laissait passer 24, puis 23 (#41, #46).
+      # Le runtime reste en Java 21 (LTS) : un changement de version majeure se décide à la main.
       - dependency-name: "eclipse-temurin"
         versions: [">= 22"]
   # Images des fichiers Compose : PostgreSQL et Mailpit (développement), PostgreSQL et restic (production).
@@ -40,7 +39,6 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
-      semver-patch-days: 3
     ignore:
       # Une version majeure de PostgreSQL demande une migration des données (pg_upgrade ou dump et restauration).
       - dependency-name: "postgres"
