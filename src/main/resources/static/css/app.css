@@ -1047,6 +1047,10 @@ a:hover {
     box-shadow: var(--ombre);
 }
 
+.exports__periode {
+    margin: 0;
+}
+
 .exports__ligne {
     display: flex;
     flex-wrap: wrap;
@@ -1226,6 +1230,31 @@ a:hover {
 
 .referent strong {
     font-size: 1.125rem;
+}
+
+/* Texte libre au-dessus du référent : page imprimable et image. Les retours à la ligne saisis sont gardés. */
+.texte-libre {
+    margin: 0 0 var(--esp-4);
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+}
+
+/* Copie hors écran de la page imprimable, dessinée en PNG par exports.js : largeur fixe, quel que soit l'écran. */
+.image-planning {
+    position: absolute;
+    top: 0;
+    left: -200rem;
+    width: 90rem;
+    padding: var(--esp-6);
+    background: var(--surface);
+}
+
+.image-planning--liste {
+    width: 62rem;
+}
+
+.image-planning h1 {
+    font-size: 1.5rem;
 }
 
 .planning__manque {
@@ -1439,6 +1468,11 @@ html:not(.js) .avec-js {
 
     .referent h2,
     .referent strong {
+        font-size: 11pt;
+    }
+
+    .texte-libre {
+        margin-bottom: 3mm;
         font-size: 11pt;
     }
 

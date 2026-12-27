@@ -7,6 +7,9 @@ import com.marcantoinemeunier.hiversolidaire.planning.CoordinatorPlanning;
 import com.marcantoinemeunier.hiversolidaire.planning.DayLabelFormatter;
 import com.marcantoinemeunier.hiversolidaire.planning.domain.Post;
 import com.marcantoinemeunier.hiversolidaire.planning.persistence.RegistrationContact;
+import com.marcantoinemeunier.hiversolidaire.planning.season.ExportText;
+import com.marcantoinemeunier.hiversolidaire.planning.season.SeasonSettings;
+import com.marcantoinemeunier.hiversolidaire.planning.season.SeasonSettingsService;
 import java.nio.charset.StandardCharsets;
 import java.security.Principal;
 import java.util.Comparator;
@@ -23,7 +26,11 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.servlet.ModelAndView;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /**
  * Exports (cahier des charges §6, §8 « Plan B ») sur une période choisie (prochaine semaine par défaut, 31 jours au
@@ -33,7 +40,7 @@ import org.springframework.web.servlet.ModelAndView;
  * extraient des coordonnées : ce sont des POST protégés par CSRF et inscrits au journal d'audit, dont les réponses ne
  * sont pas mises en cache ({@code no-store}). L'écran et la page imprimable viennent du même fragment
  * ({@code admin/fragments :: sheet}). Le référent de la période n'est pas enregistré : il voyage dans les paramètres,
- * par son identifiant technique seulement.
+ * par son identifiant technique seulement. Le texte libre imprimé au-dessus de lui est enregistré sur la saison.
  */
 @Controller
 class ExportController {
@@ -41,13 +48,15 @@ class ExportController {
     private final CoordinatorPlanning planning;
     private final CoordinatorActions actions;
     private final VolunteerService volunteers;
+    private final SeasonSettingsService seasons;
     private final MessageSource messages;
 
     ExportController(CoordinatorPlanning planning, CoordinatorActions actions, VolunteerService volunteers,
-            MessageSource messages) {
+            SeasonSettingsService seasons, MessageSource messages) {
         this.planning = planning;
         this.actions = actions;
         this.volunteers = volunteers;
+        this.seasons = seasons;
         this.messages = messages;
     }
 
@@ -130,20 +139,63 @@ class ExportController {
                 .body(body.toString().getBytes(StandardCharsets.UTF_8));
     }
 
-    /** Page imprimable, dans la présentation choisie sur la page des exports. */
+    /**
+     * Texte libre des exports, enregistré quand on quitte le champ (htmx : fragment « Enregistré ») ou par le bouton
+     * « Enregistrer » sans JavaScript (retour à la page, avec ses réglages).
+     */
+    @PostMapping("/admin/exports/texte")
+    String saveText(@RequestParam("texte") String text, Settings settings,
+            @RequestHeader(name = "HX-Request", required = false) String htmx, Principal principal,
+            RedirectAttributes redirect) {
+        save(text, principal);
+        if (htmx != null) {
+            return "admin/fragments :: textSaved";
+        }
+        redirect.addAttribute("du", settings.du());
+        redirect.addAttribute("au", settings.au());
+        redirect.addAttribute("referent", settings.referent());
+        redirect.addAttribute("affichage", settings.affichage());
+        return "redirect:/admin/exports";
+    }
+
+    private void save(String text, Principal principal) {
+        var season = seasons.current().map(SeasonSettings::id).orElseThrow(AdminSupport.NotFoundException::new);
+        try {
+            actions.updateExportText(AdminSupport.coordinatorId(principal), season, ExportText.normalize(text));
+        } catch (ExportText.TooLongException e) {
+            throw new RefusedTextException();
+        }
+    }
+
+    /** Texte trop long : le champ le limite déjà, seule une requête forgée arrive ici. */
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    static class RefusedTextException extends RuntimeException {
+    }
+
+    /**
+     * Page imprimable, dans la présentation choisie sur la page des exports ; l'image PNG est dessinée par exports.js à
+     * partir de cette même réponse, donc auditée de la même façon.
+     *
+     * @param text texte libre modifié mais pas encore enregistré au moment du clic, absent sinon
+     */
     @PostMapping("/admin/exports/impression")
-    ModelAndView printable(Settings settings, Principal principal, Model model) {
+    ModelAndView printable(Settings settings, @RequestParam(name = "texte", required = false) String text,
+            Principal principal, Model model) {
         ExportPeriod period;
         try {
             period = ExportPeriod.parse(settings.du(), settings.au());
         } catch (ExportPeriod.InvalidPeriodException e) {
             return refused(settings, e, model);
         }
+        if (text != null) {
+            save(text, principal);
+        }
         var window = actions.printablePlanning(AdminSupport.coordinatorId(principal), period.from(), period.to());
         // Une page par semaine : le calendrier imprimé ne défile pas.
         describe(period, PlanningSheet.of(window, ExportPeriod.WEEK_DAYS), model);
         model.addAttribute("display", Display.of(settings.affichage()));
         model.addAttribute("referent", referent(settings, volunteers.activeWithProfile()));
+        model.addAttribute("exportText", exportText());
         return new ModelAndView("admin/impression");
     }
 
@@ -188,9 +240,16 @@ class ExportController {
         model.addAttribute("referent", referent);
         model.addAttribute("referentId", referent == null ? "" : referent.id().toString());
         model.addAttribute("display", Display.of(settings.affichage()));
+        model.addAttribute("exportText", exportText());
+        model.addAttribute("exportTextMax", ExportText.MAX_LENGTH);
         model.addAttribute("displays", Display.values());
         model.addAttribute("nextWeekFrom", nextWeek.from().toString());
         model.addAttribute("nextWeekTo", nextWeek.to().toString());
+    }
+
+    /** Texte libre de la saison courante, ou {@code null}. */
+    private String exportText() {
+        return seasons.current().flatMap(season -> seasons.exportText(season.id())).orElse(null);
     }
 
     private ExportPeriod nextWeek() {

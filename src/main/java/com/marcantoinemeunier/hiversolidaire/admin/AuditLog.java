@@ -33,7 +33,8 @@ public class AuditLog {
         SEASON_UPDATED,
         SAMPLE_SEASON_DELETED,
         REGISTRATIONS_EXPORTED,
-        PRINTABLE_PLANNING_VIEWED
+        PRINTABLE_PLANNING_VIEWED,
+        EXPORT_TEXT_UPDATED
     }
 
     /** Objets visés par une action, tous facultatifs : des identifiants techniques et des dates, rien d'autre. */

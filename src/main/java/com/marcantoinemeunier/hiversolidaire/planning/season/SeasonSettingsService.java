@@ -78,6 +78,26 @@ public class SeasonSettingsService {
         return ids.stream().findFirst().flatMap(this::find);
     }
 
+    /** Texte libre des exports de cette saison ({@link ExportText}), vide s'il n'est pas renseigné. */
+    @Transactional(readOnly = true)
+    public Optional<String> exportText(UUID seasonId) {
+        return jdbc.queryForList("SELECT export_text FROM season WHERE id = ? AND export_text IS NOT NULL",
+                String.class, seasonId).stream().findFirst();
+    }
+
+    /**
+     * Enregistre le texte libre des exports.
+     *
+     * @param text texte déjà mis en forme par {@link ExportText#normalize}, ou {@code null}
+     * @return faux si le texte était déjà celui-là
+     */
+    @Transactional
+    public boolean updateExportText(UUID seasonId, String text) {
+        return jdbc.update("""
+                UPDATE season SET export_text = ? WHERE id = ? AND export_text IS DISTINCT FROM ?
+                """, text, seasonId, text) > 0;
+    }
+
     /** Nombre d'inscriptions actives d'une saison. */
     @Transactional(readOnly = true)
     public int activeRegistrations(UUID seasonId) {

@@ -172,6 +172,9 @@
     </th:block>
 </th:block>
 
+<!-- Confirmation, sous le champ, que le texte libre est enregistré (htmx). -->
+<th:block th:fragment="textSaved" th:text="#{admin.exports.text.saved}">Enregistré</th:block>
+
 <!-- Page des exports : contenu de #tableau-export, le message si la période est refusée, sinon le planning. -->
 <th:block th:fragment="exportTable">
     <p class="erreur" role="alert" th:if="${error != null}" th:text="#{${error}(${maxDays})}">Période refusée.</p>
@@ -208,6 +211,9 @@
     <input type="hidden" name="affichage" th:value="${display.param()}">
     <button class="bouton bouton--secondaire" type="submit" th:disabled="${period == null}"
             th:text="#{admin.exports.csv.submit}">Exporter au format CSV</button>
+    <button id="telecharger-png" class="bouton bouton--secondaire avec-js" type="button" th:disabled="${period == null}"
+            th:attr="data-url=@{/admin/exports/impression},data-failed=#{admin.exports.png.failed}"
+            th:text="#{admin.exports.png.submit}">Télécharger en PNG</button>
     <button class="bouton" type="submit" th:formaction="@{/admin/exports/impression}" formtarget="_blank"
             th:disabled="${period == null}" th:text="#{admin.exports.print.submit}">Ouvrir la page imprimable</button>
 </form>

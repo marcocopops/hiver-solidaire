@@ -63,6 +63,7 @@ class ExportTest {
 
     @AfterEach
     void clean() {
+        jdbc.update("UPDATE season SET export_text = NULL");
         // Un petit-déjeuner inscrit depuis la journée D appartient à la soirée D-1 (ADR-0009) : on nettoie les deux.
         for (var date : new LocalDate[] {SOON, WEEKEND.minusDays(1), WEEKEND, NEXT, LATER}) {
             jdbc.update("DELETE FROM coordinator_alert WHERE evening_id = (SELECT id FROM evening WHERE evening_date = ?)",
@@ -392,5 +393,86 @@ class ExportTest {
                     .doesNotContain("hidden").contains("du=2027-01-11").contains("au=2027-01-17")
                     .contains("affichage=liste");
         }
+    }
+
+    private String savedText() {
+        return jdbc.queryForObject("SELECT max(export_text) FROM season", String.class);
+    }
+
+    @Test
+    void the_text_is_saved_prefilled_and_printed_above_the_referent(CapturedOutput output) throws Exception {
+        var anne = volunteers.volunteer();
+        var coordinator = volunteers.coordinator();
+        var browser = coordinator.browser();
+        browser.get("/admin/exports");
+
+        var response = browser.post("/admin/exports/texte", "texte", "Clé au <b>local</b>\r\nMerci à tous", "du",
+                "2027-01-04", "au", "2027-01-10", "affichage", "liste");
+
+        assertThat(response.getStatus()).isEqualTo(302);
+        assertThat(response.getRedirectedUrl()).startsWith("/admin/exports?").contains("du=2027-01-04")
+                .contains("au=2027-01-10").contains("affichage=liste").doesNotContain("local");
+        var escaped = "Clé au &lt;b&gt;local&lt;/b&gt;\nMerci à tous";
+        // Un autre coordinateur retrouve le texte, quelle que soit la semaine.
+        var other = volunteers.coordinator().browser();
+        for (var path : new String[] {"/admin/exports", "/admin/exports?du=2027-02-01&au=2027-02-07"}) {
+            assertThat(section(other.get(path).getContentAsString(), "<textarea id=\"texte\"", "</textarea>")).as(path)
+                    .endsWith(">" + escaped).contains("rows=\"3\"").contains("maxlength=\"500\"");
+        }
+        for (var display : new String[] {"calendrier", "liste"}) {
+            var html = printed(browser, display, anne.id().toString());
+            assertThat(html).as(display).contains("<p class=\"texte-libre\">" + escaped + "</p>");
+            assertThat(html.indexOf("texte-libre")).isLessThan(html.indexOf("<section class=\"referent\""));
+        }
+        assertThat(audits(coordinator.id(), "EXPORT_TEXT_UPDATED")).isEqualTo(1);
+        assertThat(output.getAll()).doesNotContain("Merci à tous");
+    }
+
+    @Test
+    void htmx_gets_a_confirmation_and_the_same_text_is_not_audited_again() throws Exception {
+        var coordinator = volunteers.coordinator();
+        var browser = coordinator.browser();
+
+        for (int i = 0; i < 2; i++) {
+            browser.get("/admin/exports");
+            var response = browser.postHtmx("/admin/exports/texte", "texte", "Bonjour");
+            assertThat(response.getStatus()).isEqualTo(200);
+            assertThat(response.getContentAsString().strip()).isEqualTo("Enregistré");
+        }
+
+        assertThat(savedText()).isEqualTo("Bonjour");
+        assertThat(audits(coordinator.id(), "EXPORT_TEXT_UPDATED")).isEqualTo(1);
+    }
+
+    @Test
+    void a_text_changed_just_before_printing_is_saved_and_printed() throws Exception {
+        var browser = volunteers.coordinator().browser();
+        browser.get("/admin/exports");
+
+        var html = browser.post("/admin/exports/impression", "du", "2027-01-04", "au", "2027-01-10", "texte",
+                "Dernière minute").getContentAsString();
+
+        assertThat(html).contains("<p class=\"texte-libre\">Dernière minute</p>");
+        assertThat(savedText()).isEqualTo("Dernière minute");
+        // Sans texte dans la demande, celui qui est enregistré reste.
+        assertThat(printed(browser, "calendrier", "")).contains("Dernière minute");
+    }
+
+    @Test
+    void an_emptied_text_is_no_longer_printed_and_a_too_long_one_is_refused() throws Exception {
+        var coordinator = volunteers.coordinator();
+        var browser = coordinator.browser();
+        browser.get("/admin/exports");
+        browser.post("/admin/exports/texte", "texte", "Bonjour");
+        browser.get("/admin/exports");
+
+        assertThat(browser.post("/admin/exports/texte", "texte", "a".repeat(501)).getStatus()).isEqualTo(400);
+        assertThat(savedText()).isEqualTo("Bonjour");
+
+        browser.get("/admin/exports");
+        browser.post("/admin/exports/texte", "texte", "  ");
+        assertThat(savedText()).isNull();
+        assertThat(printed(browser, "calendrier", "")).doesNotContain("texte-libre");
+        assertThat(audits(coordinator.id(), "EXPORT_TEXT_UPDATED")).isEqualTo(2);
     }
 }

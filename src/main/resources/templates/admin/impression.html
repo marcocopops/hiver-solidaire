@@ -4,6 +4,7 @@
 <body th:class="${'impression impression--' + display.param()}">
 <header th:replace="~{fragments :: entete(#{admin.print.title(${fromLabel}, ${toLabel})}, true)}"></header>
 <main class="page page--large page--exports">
+    <p class="texte-libre" th:if="${exportText != null}" th:text="${exportText}">Texte libre des coordinateurs.</p>
     <th:block th:replace="~{admin/fragments :: sheet}"></th:block>
 </main>
 </body>
