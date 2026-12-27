@@ -225,5 +225,148 @@
     <div th:replace="~{admin/fragments :: emails(true)}"></div>
     <form th:replace="~{admin/fragments :: exportActions(true)}"></form>
 </th:block>
+
+<!-- Page « Éditer le planning » : une carte par journée, comme sur le planning public, où chaque participation et
+     chaque place libre est un lien. Avec JavaScript, htmx ouvre la fenêtre (hx-get) ; sans, le lien mène à la page de
+     confirmation. oob : la carte accompagne une fenêtre refusée et remplace celle de la page. -->
+<li th:fragment="planningCard(day, oob)" th:id="'jour-' + ${day.date}" class="journee" th:hx-swap-oob="${oob} ? 'true'">
+    <details th:class="'journee__carte journee--' + ${day.statusKey}" th:open="${day.open}">
+        <summary>
+            <span class="journee__date" th:text="${day.label}">Lun. 4 janv.</span>
+            <span class="journee__etat">
+                <span class="statut" th:text="#{${'planning.status.' + day.statusKey}}">Besoins</span>
+                <svg class="icone journee__chevron" aria-hidden="true" focusable="false"><use th:href="@{/images/icones.svg#chevron}"></use></svg>
+            </span>
+        </summary>
+        <div class="journee__contenu">
+            <ul class="postes">
+                <li th:each="line : ${day.posts}" th:class="'poste poste--' + ${line.post}">
+                    <svg class="icone poste__icone" aria-hidden="true" focusable="false"><use th:href="@{'/images/icones.svg#poste-' + ${line.post}}"></use></svg>
+                    <span class="poste__titre">
+                        <th:block th:text="#{${line.titleKey}}">Nuit</th:block>
+                        <span class="poste__precision" th:if="${line.hintKey != null}" th:text="#{${line.hintKey}}">jusqu’au matin</span>
+                    </span>
+                    <span class="poste__inscrits">
+                        <th:block th:each="person : ${line.people}">
+                            <a class="pastille pastille--retirer" th:if="${person.changeable}"
+                               th:classappend="${person.changed} ? 'pastille--change'"
+                               th:href="@{/admin/inscriptions/annuler(inscription=${person.registrationId})}"
+                               th:hx-get="@{/admin/planning/supprimer(inscription=${person.registrationId})}"
+                               hx-target="#fenetre" hx-swap="innerHTML" hx-sync="#fenetre:replace" aria-haspopup="dialog"
+                               th:attr="data-inscription=${person.registrationId},title=#{admin.planning.remove}">
+                                <span th:text="${person.pseudo}">MarieD</span>
+                                <svg class="icone" aria-hidden="true" focusable="false"><use th:href="@{/images/icones.svg#croix}"></use></svg>
+                            </a>
+                            <span class="pseudo" th:unless="${person.changeable}" th:text="${person.pseudo}">MarieD</span>
+                        </th:block>
+                        <th:block th:if="${line.missing > 0}" th:each="slot : ${#numbers.sequence(1, line.missing)}">
+                            <a class="pastille pastille--libre" th:if="${line.fillable}"
+                               th:classappend="${line.freed} ? 'pastille--change'"
+                               th:href="@{/admin/inscriptions/nouvelle(jour=${day.date})}"
+                               th:hx-get="@{/admin/planning/inscrire(jour=${day.date},poste=${line.post})}"
+                               hx-target="#fenetre" hx-swap="innerHTML" hx-sync="#fenetre:replace" aria-haspopup="dialog"
+                               th:attr="title=#{admin.planning.add}">
+                                <span th:text="#{planning.toFill}">À pourvoir</span>
+                                <svg class="icone" aria-hidden="true" focusable="false"><use th:href="@{/images/icones.svg#plus}"></use></svg>
+                            </a>
+                            <span class="pseudo pseudo--libre" th:unless="${line.fillable}" th:text="#{planning.toFill}">À pourvoir</span>
+                        </th:block>
+                        <a class="pastille pastille--plus" th:if="${line.extra != null}"
+                           th:href="@{/admin/inscriptions/nouvelle(jour=${day.date})}"
+                           th:hx-get="@{/admin/planning/inscrire(jour=${day.date},poste=${line.post})}"
+                           hx-target="#fenetre" hx-swap="innerHTML" hx-sync="#fenetre:replace" aria-haspopup="dialog"
+                           th:attr="title=#{admin.planning.add}">
+                            <span th:text="#{admin.planning.extra(${line.extra})}">2e personne</span>
+                            <svg class="icone" aria-hidden="true" focusable="false"><use th:href="@{/images/icones.svg#plus}"></use></svg>
+                        </a>
+                    </span>
+                </li>
+            </ul>
+            <p class="journee__fiche"><a th:href="@{/admin/journee(jour=${day.date})}"
+                  th:text="#{admin.planning.daySheet}">Coordonnées et déplacements</a></p>
+        </div>
+    </details>
+</li>
+
+<!-- Fenêtre « Supprimer cette participation ? » (GET sans effet). Le formulaire remplace la carte de la journée. -->
+<form th:fragment="removalWindow" method="post" th:action="@{/admin/planning/supprimer}"
+      th:hx-post="@{/admin/planning/supprimer}" th:hx-target="'#jour-' + ${date}" hx-swap="outerHTML"
+      hx-disabled-elt="find button[type=submit]">
+    <h2 id="fenetre-titre" th:text="#{admin.planning.remove.title}">Supprimer cette participation ?</h2>
+    <p class="fenetre__quand" th:text="${label}">Lun. 4 janv.</p>
+    <p class="fenetre__qui" th:text="${person.name} + ' (' + ${person.pseudo} + ')'">Anne Martin (AnneM)</p>
+    <p class="fenetre__quoi" th:text="#{${optionKey}}">Passer la nuit et partager le dîner</p>
+    <p class="bandeau" th:if="${freedPosts.size() > 1}"
+       th:text="#{admin.planning.remove.twoPosts(${#messages.msg(freedPosts[0])}, ${#messages.msg(freedPosts[1])})}">
+        Deux postes seront libérés.</p>
+    <p class="bandeau" th:if="${pickupWarning}" th:text="#{admin.planning.remove.pickup}">Une personne doit venir
+        récupérer ce repas.</p>
+    <p class="alerte" role="alert" th:if="${refusal != null}" th:text="#{${refusal}}">Refus.</p>
+    <input type="hidden" name="inscription" th:value="${registrationId}">
+    <input type="hidden" name="jour" th:value="${date}">
+    <div class="fenetre__actions">
+        <button class="bouton bouton--secondaire" type="button" data-fermer autofocus
+                th:text="#{admin.planning.cancel}">Annuler</button>
+        <button class="bouton bouton--danger" type="submit" th:if="${refusal == null}"
+                th:text="#{admin.planning.remove.submit}">Supprimer</button>
+    </div>
+</form>
+
+<!-- Fenêtre « Inscrire un bénévole » sur une place (GET sans effet). planning.js remplace la liste déroulante par le
+     champ de recherche de back-office.js. -->
+<form th:fragment="registrationWindow" method="post" autocomplete="off" th:action="@{/admin/planning/inscrire}"
+      th:hx-post="@{/admin/planning/inscrire}" th:hx-target="'#jour-' + ${date}" hx-swap="outerHTML"
+      hx-disabled-elt="find button[type=submit]">
+    <h2 id="fenetre-titre" th:text="#{admin.day.register}">Inscrire un bénévole</h2>
+    <p class="fenetre__quand" th:text="#{${titleKey}} + ', ' + ${label}">Nuit, lun. 4 janv.</p>
+    <input type="hidden" name="jour" th:value="${date}">
+    <input type="hidden" name="poste" th:value="${post}">
+    <div class="formulaire" th:unless="${options.isEmpty()}">
+        <div>
+            <label for="benevole" th:text="#{admin.register.who}">Bénévole</label>
+            <select id="benevole" name="benevole"
+                    th:attr="data-placeholder=#{admin.exports.referent.placeholder},data-empty=#{admin.exports.referent.empty},data-clear=#{admin.planning.clear}">
+                <option value=""></option>
+                <option th:each="candidate : ${candidates}" th:value="${candidate.id}" th:text="${candidate.name}"
+                        th:attr="data-details=${candidate.pseudo + ' · ' + candidate.phone}"
+                        th:selected="${candidate.id == volunteerId}">Anne Martin</option>
+            </select>
+            <p class="aide"><th:block th:text="#{admin.planning.unknown}">Si le bénévole n’est pas encore inscrit,</th:block>
+                <a th:href="@{/admin/benevoles}" th:text="#{admin.planning.unknown.link}">inscrivez-le en cliquant ici</a>.</p>
+        </div>
+        <th:block th:if="${options.size() == 1}">
+            <input type="hidden" name="choix" th:value="${options[0]}">
+            <p th:text="#{${'admin.planning.option.' + options[0]}}">Passer la nuit et partager le dîner</p>
+        </th:block>
+        <fieldset th:if="${options.size() > 1}">
+            <legend th:text="#{admin.planning.participation}">Participation</legend>
+            <label class="fenetre__option" th:each="option : ${options}">
+                <input type="radio" name="choix" th:value="${option}" th:checked="${option == selectedOption}">
+                <span th:text="#{${'admin.planning.option.' + option}}">Préparer le plat principal et partager le dîner</span>
+            </label>
+        </fieldset>
+    </div>
+    <p class="alerte" role="alert" th:if="${refusal != null}" th:text="#{${refusal}}">Refus.</p>
+    <div class="fenetre__actions">
+        <button class="bouton bouton--secondaire" type="button" data-fermer
+                th:text="#{admin.planning.cancel}">Annuler</button>
+        <button class="bouton" type="submit" th:unless="${options.isEmpty()}"
+                th:text="#{admin.planning.add.submit}">Inscrire</button>
+    </div>
+</form>
+
+<!-- Réponses htmx : la carte à jour et l'annonce du changement, ou la fenêtre avec le motif du refus et la carte. -->
+<th:block th:fragment="planningChanged">
+    <li th:replace="~{admin/fragments :: planningCard(${card}, false)}"></li>
+    <p hx-swap-oob="innerHTML:#planning-etat" th:text="#{${done}}">Participation supprimée.</p>
+</th:block>
+<th:block th:fragment="removalRefused">
+    <form th:replace="~{admin/fragments :: removalWindow}"></form>
+    <li th:replace="~{admin/fragments :: planningCard(${card}, true)}"></li>
+</th:block>
+<th:block th:fragment="registrationRefused">
+    <form th:replace="~{admin/fragments :: registrationWindow}"></form>
+    <li th:replace="~{admin/fragments :: planningCard(${card}, true)}"></li>
+</th:block>
 </body>
 </html>

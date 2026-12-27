@@ -74,6 +74,8 @@
     --erreur-texte: #7f1d1d;
     --contour: #64748b;
     --contour-sur-nuit: #94a3b8;
+    /* 3,1:1 sur blanc. */
+    --contour-pastille: #8792a5;
     --separateur: #e7e2da;
     --focus: #1f2a44;
     --focus-sur-nuit: #fbbf24;
@@ -1097,7 +1099,7 @@ a:hover {
     text-overflow: ellipsis;
 }
 
-/* Référent : champ de recherche posé par exports.js sur la liste déroulante. */
+/* Référent : champ de recherche posé par back-office.js sur la liste déroulante. */
 .recherche {
     position: relative;
 }
@@ -1408,7 +1410,221 @@ a:hover {
     gap: var(--esp-2);
 }
 
-/* Avec JavaScript (classe posée par exports.js), le tableau suit les dates : le bouton « Afficher » est masqué. */
+/* Page « Éditer le planning » : même largeur que le planning public, sous l'en-tête prune. */
+.entete:has(+ .page--edition) {
+    --largeur-contenu: var(--largeur-max);
+}
+
+.page--edition .poste__inscrits {
+    gap: 0.375rem var(--esp-2);
+}
+
+/* Pastilles de 32 px alignées sur l'icône et le nom du poste. */
+.page--edition .poste__icone {
+    margin-top: 0.375rem;
+}
+
+.page--edition .poste__titre,
+.page--edition .pseudo {
+    margin-top: var(--esp-1);
+}
+
+/* Participation (croix) ou place libre (plus) : ici, contrairement au planning public, le nom est un bouton. */
+.pastille {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    max-width: 100%;
+    min-height: 2rem;
+    padding: 0 0.625rem 0 var(--esp-3);
+    border: 1.5px solid var(--contour-pastille);
+    border-radius: var(--rayon-pilule);
+    background: var(--surface);
+    color: var(--texte);
+    line-height: 1.25;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+.pastille .icone {
+    --icone: 0.75rem;
+    color: var(--texte-secondaire);
+}
+
+.pastille--retirer:hover,
+.pastille--liee {
+    border-color: var(--erreur);
+    background: var(--erreur-fond);
+    color: var(--erreur-texte);
+}
+
+.pastille--libre {
+    border: 1.5px dashed var(--ambre);
+    color: var(--ambre-texte);
+    font-weight: 700;
+}
+
+.pastille--libre:hover {
+    border-style: solid;
+    background: var(--ambre-clair);
+    color: var(--ambre-clair-texte);
+}
+
+.pastille--plus {
+    border: 1.5px dashed var(--contour);
+    color: var(--texte-secondaire);
+}
+
+.pastille--plus:hover {
+    border-style: solid;
+    background: var(--fond);
+    color: var(--texte);
+}
+
+.pastille--retirer:hover .icone,
+.pastille--liee .icone,
+.pastille--libre .icone,
+.pastille--plus:hover .icone {
+    color: inherit;
+}
+
+/* Au doigt : cibles de 44 px. */
+@media (pointer: coarse) {
+    .pastille {
+        min-height: var(--cible-tactile);
+    }
+
+    .page--edition .poste__icone {
+        margin-top: var(--esp-3);
+    }
+
+    .page--edition .poste__titre,
+    .page--edition .pseudo {
+        margin-top: 0.625rem;
+    }
+}
+
+/* Ce qui vient de changer s'illumine un instant ; sans animation, un contour. */
+.pastille--change {
+    box-shadow: 0 0 0 2px var(--lune);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .pastille--change {
+        box-shadow: none;
+        animation: pastille-change 1.6s ease-out;
+    }
+}
+
+@keyframes pastille-change {
+    from {
+        background: var(--lune);
+    }
+}
+
+.journee__fiche {
+    margin: 0;
+    font-size: 0.9375rem;
+}
+
+.fenetre {
+    width: min(30rem, calc(100vw - 2 * var(--esp-4)));
+    max-height: none;
+    padding: var(--esp-6);
+    overflow: visible;
+    border: 0;
+    border-radius: var(--rayon-carte);
+    background: var(--surface);
+    color: var(--texte);
+    box-shadow: 0 16px 48px rgba(31, 42, 68, 0.35);
+}
+
+.fenetre::backdrop {
+    background: rgba(31, 42, 68, 0.45);
+}
+
+/* Écran trop bas (téléphone couché) : la fenêtre défile au lieu de laisser déborder la liste des bénévoles. */
+@media (max-height: 34rem) {
+    .fenetre {
+        max-height: calc(100dvh - 2 * var(--esp-4));
+        overflow-y: auto;
+    }
+}
+
+.fenetre h2 {
+    margin: 0;
+}
+
+.fenetre__quand {
+    margin: var(--esp-1) 0 0;
+    color: var(--texte-secondaire);
+}
+
+.fenetre__qui {
+    margin: var(--esp-4) 0 0;
+    font-size: 1.125rem;
+    font-weight: 700;
+}
+
+.fenetre__quoi {
+    margin: 0;
+}
+
+.fenetre .bandeau,
+.fenetre .alerte {
+    margin: var(--esp-4) 0 0;
+}
+
+.fenetre .formulaire {
+    gap: var(--esp-4);
+    margin: var(--esp-4) 0 0;
+}
+
+.fenetre .formulaire > div > label {
+    display: block;
+    margin-bottom: var(--esp-1);
+}
+
+.fenetre .aide {
+    margin-top: var(--esp-2);
+}
+
+.fenetre .fenetre__option {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.625rem;
+    padding: var(--esp-1) 0;
+    font-weight: 400;
+    cursor: pointer;
+}
+
+.fenetre__option input {
+    flex: none;
+    width: 1.25rem;
+    height: 1.25rem;
+    margin: 0.125rem 0 0;
+    accent-color: var(--ambre);
+}
+
+.fenetre__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--esp-3);
+    margin-top: var(--esp-6);
+}
+
+.bouton:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+@media (max-width: 30rem) {
+    .fenetre__actions .bouton {
+        flex: 1;
+    }
+}
+
+/* Avec JavaScript (classe posée par back-office.js et journee.js), le tableau suit les dates : le bouton « Afficher » est masqué. */
 .js .sans-js {
     display: none;
 }

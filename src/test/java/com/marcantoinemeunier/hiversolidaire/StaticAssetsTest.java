@@ -70,7 +70,7 @@ class StaticAssetsTest {
     void htmx_is_served_locally_with_its_license() throws Exception {
         var script = mockMvc.perform(get("/js/htmx-2.0.4.min.js")).andReturn().getResponse();
         var license = mockMvc.perform(get("/js/htmx-LICENSE.txt")).andReturn().getResponse();
-        var config = mockMvc.perform(get("/js/exports.js")).andReturn().getResponse();
+        var config = mockMvc.perform(get("/js/back-office.js")).andReturn().getResponse();
 
         assertThat(script.getStatus()).isEqualTo(200);
         assertThat(script.getContentType()).startsWith("text/javascript");
