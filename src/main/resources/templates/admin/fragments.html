@@ -254,10 +254,10 @@
                                th:hx-get="@{/admin/planning/supprimer(inscription=${person.registrationId})}"
                                hx-target="#fenetre" hx-swap="innerHTML" hx-sync="#fenetre:replace" aria-haspopup="dialog"
                                th:attr="data-inscription=${person.registrationId},title=#{admin.planning.remove}">
-                                <span th:text="${person.pseudo}">MarieD</span>
+                                <span th:text="${person.name}">Marie Durand</span>
                                 <svg class="icone" aria-hidden="true" focusable="false"><use th:href="@{/images/icones.svg#croix}"></use></svg>
                             </a>
-                            <span class="pseudo" th:unless="${person.changeable}" th:text="${person.pseudo}">MarieD</span>
+                            <span class="pseudo" th:unless="${person.changeable}" th:text="${person.name}">Marie Durand</span>
                         </th:block>
                         <th:block th:if="${line.missing > 0}" th:each="slot : ${#numbers.sequence(1, line.missing)}">
                             <a class="pastille pastille--libre" th:if="${line.fillable}"

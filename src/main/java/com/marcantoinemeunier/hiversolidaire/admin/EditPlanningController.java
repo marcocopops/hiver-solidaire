@@ -58,10 +58,11 @@ class EditPlanningController {
      * Une participation sur un poste. Une même participation peut tenir deux postes (« préparer et partager ») : elle
      * paraît alors deux fois, avec le même identifiant.
      *
+     * @param name prénom et nom : la page est réservée aux coordinateurs, le planning public ne montre que les pseudos
      * @param changeable faux si sa soirée est passée : l'historique ne se modifie pas
      * @param changed vient d'être inscrite : mise en évidence
      */
-    record Participation(String registrationId, String pseudo, boolean changeable, boolean changed) {
+    record Participation(String registrationId, String name, boolean changeable, boolean changed) {
     }
 
     /**
@@ -247,12 +248,13 @@ class EditPlanningController {
     private PostRow row(Window window, Day day, Post post, DayOffer offers, Change change) {
         var evening = day.eveningOf(post).orElseThrow();
         var changeable = !evening.isPast(planning.today());
-        // Sans pseudo : compte supprimé, compté mais pas nommé, comme sur le planning public.
+        // Sans nom : compte supprimé, compté mais pas nommé, comme sur le planning public.
         var people = window.contactsOn(evening.date(), post).stream()
-                .filter(contact -> contact.pseudo() != null)
-                .sorted(Comparator.comparing(RegistrationContact::pseudo, String.CASE_INSENSITIVE_ORDER))
-                .map(contact -> new Participation(contact.registrationId().toString(), contact.pseudo(), changeable,
+                .filter(contact -> contact.lastName() != null)
+                .map(contact -> new Participation(contact.registrationId().toString(),
+                        PlanningSheet.Person.of(contact).name(), changeable,
                         contact.registrationId().equals(change.added())))
+                .sorted(Comparator.comparing(Participation::name, String.CASE_INSENSITIVE_ORDER))
                 .toList();
         var missing = day.missing(post);
         var fillable = !options(offers, post).isEmpty();

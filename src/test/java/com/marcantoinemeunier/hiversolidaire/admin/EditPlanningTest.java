@@ -121,11 +121,12 @@ class EditPlanningTest {
                 .contains("<dialog id=\"fenetre\"")
                 .contains("src=\"/js/back-office.js\"").contains("src=\"/js/planning.js\"")
                 .doesNotContain("Je m’inscris").doesNotContain("Les miennes")
-                // Seuls les pseudos sont dans la page ; nom et téléphone n'arrivent que dans la fenêtre.
-                .doesNotContain(anne.email()).doesNotContain("Martin");
+                // Prénom et nom pour les coordinateurs ; les coordonnées restent sur la fiche journée.
+                .doesNotContain(anne.pseudo()).doesNotContain(anne.email()).doesNotContain("+33600000001");
         var card = card(html, DAY);
         // Anne tient deux postes par une seule participation, Bob le petit-déjeuner de la soirée de la veille.
         assertThat(count(card, removeLink(activeRegistration(anne.id(), DAY)))).isEqualTo(2);
+        assertThat(count(card, "<span>Anne Martin</span>")).as("deux fois Anne, une fois Bob").isEqualTo(3);
         assertThat(card).contains(removeLink(activeRegistration(bob.id(), DAY.minusDays(1))))
                 .contains(addLink(DAY, "MAIN_DISH")).contains(addLink(DAY, "DINNER_PRESENCE"))
                 .contains(addLink(DAY, "NIGHT")).doesNotContain(addLink(DAY, "SIDES"))
@@ -133,6 +134,10 @@ class EditPlanningTest {
                 .contains("href=\"/admin/journee?jour=" + DAY + "\"")
                 // Sans JavaScript, les liens mènent aux pages de confirmation existantes.
                 .contains("href=\"/admin/inscriptions/nouvelle?jour=" + DAY + "\"");
+
+        // Le planning public, lui, ne montre toujours que les pseudos.
+        assertThat(new Browser(mockMvc).get("/planning").getContentAsString()).contains(anne.pseudo())
+                .doesNotContain("Martin");
     }
 
     @Test
@@ -178,7 +183,7 @@ class EditPlanningTest {
                 registration.toString(), "jour", DAY.toString());
 
         assertThat(response.getStatus()).isEqualTo(200);
-        assertThat(card(response.getContentAsString(), DAY)).doesNotContain(anne.pseudo())
+        assertThat(card(response.getContentAsString(), DAY)).doesNotContain("Anne Martin")
                 .contains(addLink(DAY, "SIDES")).contains("Participation supprimée.");
         assertThat(active(anne.id())).isZero();
         assertThat(audits(coordinator.id(), "REGISTRATION_CANCELLED")).isEqualTo(1);
@@ -246,7 +251,7 @@ class EditPlanningTest {
 
         assertThat(response.getStatus()).isEqualTo(200);
         assertThat(response.getHeader("HX-Retarget")).isNull();
-        assertThat(card(response.getContentAsString(), DAY)).contains(anne.pseudo())
+        assertThat(card(response.getContentAsString(), DAY)).contains("Anne Martin")
                 .contains(removeLink(activeRegistration(anne.id(), DAY))).contains("Bénévole inscrit.")
                 // Le minimum est atteint, mais une deuxième personne peut passer la nuit.
                 .contains(addLink(DAY, "NIGHT")).contains("2e personne");
@@ -263,7 +268,7 @@ class EditPlanningTest {
         var response = browser.postHtmx("/admin/planning/inscrire", "jour", DAY.toString(), "poste", "NIGHT",
                 "benevole", bob.id().toString(), "choix", "NIGHT_AND_DINNER");
 
-        assertThat(card(response.getContentAsString(), DAY)).contains(bob.pseudo())
+        assertThat(card(response.getContentAsString(), DAY)).contains(removeLink(activeRegistration(bob.id(), DAY)))
                 .doesNotContain(addLink(DAY, "NIGHT")).doesNotContain("2e personne");
     }
 
@@ -284,7 +289,7 @@ class EditPlanningTest {
         assertThat(html).contains("Ce bénévole a déjà ce poste sur cette soirée.")
                 .containsPattern("<option value=\"" + anne.id() + "\"[^>]*selected");
         // La carte derrière la fenêtre est remise à jour, au cas où un autre coordinateur l'aurait changée.
-        assertThat(card(html, DAY)).contains("hx-swap-oob=\"true\"").contains(anne.pseudo());
+        assertThat(card(html, DAY)).contains("hx-swap-oob=\"true\"").contains("Anne Martin");
         assertThat(active(anne.id())).isEqualTo(1);
         assertThat(audits(coordinator.id(), "REGISTRATION_CREATED")).isZero();
     }
@@ -301,13 +306,13 @@ class EditPlanningTest {
         var html = coordinator.browser().get("/admin/planning").getContentAsString();
 
         assertThat(html).doesNotContain("id=\"jour-" + DAY.minusDays(1) + "\"");
-        assertThat(card(html, DAY)).contains(anne.pseudo()).doesNotContain(removeLink(registration))
+        assertThat(card(html, DAY)).contains("Anne Martin").doesNotContain(removeLink(registration))
                 .contains(addLink(DAY, "NIGHT"));
         coordinator.browser().get("/admin/planning/inscrire?jour=" + DAY + "&poste=NIGHT");
         var response = coordinator.browser().postHtmx("/admin/planning/supprimer", "inscription",
                 registration.toString(), "jour", DAY.toString());
         assertThat(response.getHeader("HX-Retarget")).isEqualTo("#fenetre");
-        assertThat(response.getContentAsString()).contains(anne.pseudo())
+        assertThat(response.getContentAsString()).contains("Anne Martin")
                 .contains("son historique ne se modifie pas").doesNotContain("Participation supprimée.");
         assertThat(active(anne.id())).isEqualTo(1);
         assertThat(audits(coordinator.id(), "REGISTRATION_CANCELLED")).isZero();
