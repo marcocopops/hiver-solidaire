@@ -22,7 +22,7 @@
                 <a th:replace="~{admin/fragments :: nextWeek(false)}"></a>
             </div>
             <div class="exports__ligne">
-                <!-- exports.js remplace la liste déroulante par un champ de recherche ; sans JavaScript, elle suffit. -->
+                <!-- back-office.js remplace la liste déroulante par un champ de recherche ; sans JavaScript, elle suffit. -->
                 <div class="exports__referent">
                     <label for="referent" th:text="#{admin.exports.referent}">Référent de la période</label>
                     <select id="referent" name="referent"
@@ -72,6 +72,7 @@
 </main>
 <footer th:replace="~{fragments :: pied}"></footer>
 <script th:src="@{/js/htmx-2.0.4.min.js}" defer></script>
+<script th:src="@{/js/back-office.js}" defer></script>
 <script th:src="@{/js/exports.js}" defer></script>
 </body>
 </html>

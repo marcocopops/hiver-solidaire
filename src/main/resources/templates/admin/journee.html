@@ -27,7 +27,7 @@
     </p>
 
     <section th:each="section : ${sections}">
-        <h2 th:text="#{${section.titleKey}(${section.eveningLabel})}">Dîner et nuit (soirée du lun. 4 janv.)</h2>
+        <h2 th:text="#{${section.titleKey}(${section.dayLabel})}">Dîner et nuit (soirée du lun. 4 janv.)</h2>
         <ul>
             <li th:each="post : ${section.posts}">
                 <th:block th:text="#{admin.day.post(${#messages.msg(post.postKey)}, ${post.occupied})}">Nuit : 1 inscrit</th:block><th:block

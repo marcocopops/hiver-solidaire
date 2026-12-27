@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head(#{admin.nav.planning})}"></head>
+<body>
+<header th:replace="~{fragments :: entete(#{admin.nav.planning}, true)}"></header>
+<main class="page page--edition">
+    <nav class="filtres" th:attr="aria-label=#{planning.filters}">
+        <a th:text="#{planning.filter.ALL}" th:href="@{/admin/planning}"
+           th:aria-current="${!toComplete} ? 'page'">Toutes</a>
+        <a th:text="#{planning.filter.TO_COMPLETE}" th:href="@{/admin/planning(filtre='a-completer')}"
+           th:aria-current="${toComplete} ? 'page'">Besoins</a>
+    </nav>
+    <p th:if="${days.isEmpty()}" th:text="${toComplete} ? #{planning.noneForFilter} : #{planning.none}">Aucune journée.</p>
+    <!-- Annonce du changement pour les lecteurs d'écran ; à l'écran, la carte change et la pastille s'illumine. -->
+    <p id="planning-etat" class="hors-ecran" role="status"></p>
+    <ul class="journees" th:unless="${days.isEmpty()}">
+        <th:block th:each="day : ${days}">
+            <li th:replace="~{admin/fragments :: planningCard(${day}, false)}"></li>
+        </th:block>
+    </ul>
+</main>
+<!-- Fenêtre ouverte par planning.js quand htmx y a mis son contenu ; vidée à la fermeture. -->
+<dialog id="fenetre" class="fenetre" aria-labelledby="fenetre-titre"></dialog>
+<template id="fenetre-echec">
+    <h2 id="fenetre-titre" th:text="#{admin.planning.failed.title}">Rechargez la page</h2>
+    <p th:text="#{admin.planning.failed.text}">Le planning a changé entre-temps.</p>
+    <div class="fenetre__actions">
+        <button class="bouton bouton--secondaire" type="button" data-fermer th:text="#{admin.planning.cancel}">Annuler</button>
+        <a class="bouton" th:href="@{/admin/planning}" th:text="#{admin.planning.failed.reload}">Recharger</a>
+    </div>
+</template>
+<footer th:replace="~{fragments :: pied}"></footer>
+<script th:src="@{/js/htmx-2.0.4.min.js}" defer></script>
+<script th:src="@{/js/back-office.js}" defer></script>
+<script th:src="@{/js/planning.js}" defer></script>
+</body>
+</html>

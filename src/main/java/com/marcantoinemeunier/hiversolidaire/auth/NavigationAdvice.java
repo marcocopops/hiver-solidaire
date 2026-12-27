@@ -65,7 +65,7 @@ class NavigationAdvice {
         if (under(path, "/mon-compte")) {
             return MenuEntry.MY_ACCOUNT;
         }
-        if (path.equals("/admin/journee")) {
+        if (under(path, "/admin/planning") || path.equals("/admin/journee")) {
             return MenuEntry.EDIT_PLANNING;
         }
         if (under(path, "/admin/benevoles")) {

@@ -124,7 +124,7 @@ class CoordinatorDayTest {
         assertThat(page.getStatus()).isEqualTo(200);
         var html = page.getContentAsString();
         assertThat(html).contains("Journée du Mer. 20 janv.")
-                .contains("Petit-déjeuner (soirée du mar. 19 janv.)")
+                .contains("Petit-déjeuner (matinée du mer. 20 janv.)")
                 .contains("Dîner et nuit (soirée du mer. 20 janv.)")
                 .contains(anne.pseudo()).contains(anne.email()).contains("+33600000001").contains("Martin Anne")
                 .contains(bob.pseudo()).contains(bob.email())

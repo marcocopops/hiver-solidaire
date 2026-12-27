@@ -1,6 +1,7 @@
 package com.marcantoinemeunier.hiversolidaire.planning;
 
 import com.marcantoinemeunier.hiversolidaire.planning.domain.Day;
+import com.marcantoinemeunier.hiversolidaire.planning.domain.DayOffer;
 import com.marcantoinemeunier.hiversolidaire.planning.domain.DayStatus;
 import com.marcantoinemeunier.hiversolidaire.planning.domain.Evening;
 import com.marcantoinemeunier.hiversolidaire.planning.domain.ParisTime;
@@ -89,6 +90,17 @@ public class CoordinatorPlanning {
     @Transactional(readOnly = true)
     public Optional<Window> load(LocalDate from, LocalDate to) {
         return currentSeason().map(season -> load(season, from, to));
+    }
+
+    /** Journées à venir de la saison courante, aujourd'hui compris, comme sur le planning public. */
+    @Transactional(readOnly = true)
+    public Optional<Window> loadUpcoming() {
+        return currentSeason().map(season -> load(season, today(), season.toDomain().lastEvening().plusDays(1)));
+    }
+
+    /** Inscriptions encore possibles sur une journée de la fenêtre, pour un bénévole qui n'y a encore aucun poste. */
+    public DayOffer offers(Window window, Day day) {
+        return day.offers(window.season().toDomain(), UUID.randomUUID(), clock.instant());
     }
 
     private Window load(SeasonEntity season, LocalDate from, LocalDate to) {

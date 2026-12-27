@@ -127,7 +127,8 @@ class NavigationMenuTest {
                 "Éditer le planning", "Bénévoles", "Saison", "Exports", "Se déconnecter");
         assertThat(entries(html).stream().filter(Entry::coordinator).map(Entry::label))
                 .containsExactly("Tableau de bord", "Éditer le planning", "Bénévoles", "Saison", "Exports");
-        assertThat(menu(html)).contains("href=\"/admin\"").contains("href=\"/admin/benevoles\"")
+        assertThat(menu(html)).contains("href=\"/admin\"").contains("href=\"/admin/planning\"")
+                .contains("href=\"/admin/benevoles\"")
                 .contains("href=\"/admin/saison\"").contains("href=\"/admin/exports\"");
     }
 
@@ -150,7 +151,7 @@ class NavigationMenuTest {
         assertThat(current(coordinator.get("/admin/exports").getContentAsString())).containsExactly("Exports");
         assertThat(current(coordinator.get("/admin/journee?jour=2027-01-13").getContentAsString()))
                 .containsExactly("Éditer le planning");
-        assertThat(current(coordinator.get("/admin/journee").getContentAsString()))
+        assertThat(current(coordinator.get("/admin/planning").getContentAsString()))
                 .containsExactly("Éditer le planning");
         // Pages du back-office sans entrée propre (actions sur les inscriptions…) : le tableau de bord.
         assertThat(current(coordinator.get("/admin/inscriptions/nouvelle?jour=2027-01-13").getContentAsString()))
@@ -172,7 +173,7 @@ class NavigationMenuTest {
     void the_admin_pages_carry_the_coordinator_header() throws Exception {
         var coordinator = volunteers.coordinator().browser();
         for (var path : List.of("/admin", "/admin/benevoles", "/admin/saison/nouvelle", "/admin/exports",
-                "/admin/journee?jour=2027-01-13")) {
+                "/admin/planning", "/admin/journee?jour=2027-01-13")) {
             var header = header(coordinator.get(path).getContentAsString());
             assertThat(header).as(path).startsWith("<header class=\"entete entete--coordinateur\">")
                     .contains("Accès coordinateur");
