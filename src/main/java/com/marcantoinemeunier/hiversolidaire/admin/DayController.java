@@ -76,12 +76,14 @@ class DayController {
     /**
      * Une des deux soirées de la journée, limitée aux postes affichés ce jour-là.
      *
+     * @param dayLabel jour affiché (« mar. 12 janv. »), jamais celui de la soirée : le petit-déjeuner du 12 appartient à
+     *     la soirée du 11 (ADR-0009), mais il a lieu le 12 au matin
      * @param pickupAlert R4 : un repas préparé chez soi n'a pas de récupération
      * @param pickupWithoutMeal R4 : une récupération n'a plus de repas (préparation chez soi annulée ou déplacée)
      * @param doublePresences pseudos des bénévoles qui comptent pour deux présences au dîner (deux « préparer et
      *     partager ») : les coordinateurs vérifient qu'ils viennent à deux
      */
-    record Section(String titleKey, String eveningLabel, List<PostStatus> posts, List<Line> lines, boolean pickupAlert,
+    record Section(String titleKey, String dayLabel, List<PostStatus> posts, List<Line> lines, boolean pickupAlert,
             boolean pickupWithoutMeal, List<String> doublePresences) {
     }
 
@@ -131,7 +133,7 @@ class DayController {
         var shownContacts = contacts.stream().filter(shown).toList();
         var lines = shownContacts.stream().map(this::line).toList();
         var dinner = posts.contains(Post.MAIN_DISH);
-        return new Section(titleKey, DayLabelFormatter.inline(evening.date()), statuses, lines,
+        return new Section(titleKey, DayLabelFormatter.inline(day.date()), statuses, lines,
                 dinner && evening.needsPickupAlert(), dinner && evening.pickupsWithoutMeal() > 0,
                 dinner ? doublePresences(shownContacts) : List.of());
     }
