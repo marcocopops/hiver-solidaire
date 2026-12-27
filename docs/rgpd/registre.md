@@ -43,7 +43,7 @@ Aucune prise de décision automatisée, aucun profilage, aucune publicité.
 | Vie du service | Inscriptions (soirées, postes), annulations, accord de recontact, dates de création et de modification | Le site |
 | Techniques | Session de connexion (cookie), jetons de connexion (empreinte seulement), envois d'e-mails (identifiants et dates), alertes, journal des actions des coordinateurs (identifiants techniques) | Le site |
 
-Aucun champ libre, aucune donnée sensible (article 9). L'adresse IP est vue par Cloudflare et utilisée en mémoire par le site pour limiter les demandes ; elle n'est pas enregistrée en base.
+Aucune donnée sensible (article 9). Un seul champ libre : le texte imprimé en tête des exports (500 caractères au plus), saisi et lu par les coordinateurs seulement ; rien ne doit y être écrit sur les personnes accueillies. L'adresse IP est vue par Cloudflare et utilisée en mémoire par le site pour limiter les demandes ; elle n'est pas enregistrée en base.
 
 ## 6. Destinataires
 
@@ -78,7 +78,8 @@ Appliquées chaque jour par une purge automatique (ADR-0014) :
 | Liens de connexion | 15 minutes (purgés toutes les heures) |
 | Sessions | 30 jours au plus (8 heures pour un coordinateur), purgées après expiration |
 | Sauvegardes chiffrées | 30 jours au plus : 7 sauvegardes quotidiennes et 4 hebdomadaires, les plus anciennes effacées à chaque sauvegarde ([ADR-0016](../adr/0016-sauvegardes-restic-vers-r2-dans-un-conteneur.md)). Une donnée effacée ou anonymisée dans le site disparaît des sauvegardes au plus 30 jours après |
-| Exports CSV et pages imprimées des coordinateurs | Le temps de l'usage, puis destruction (consigne aux coordinateurs, [à rédiger]) |
+| Texte libre des exports | Jusqu'à ce qu'un coordinateur le modifie ou le vide ; propre à chaque saison |
+| Exports CSV, images PNG et pages imprimées des coordinateurs | Le temps de l'usage, puis destruction (consigne aux coordinateurs, [à rédiger]) |
 
 « Anonymisé » : la ligne du bénévole perd e-mail, nom, prénom, pseudo et téléphone ; ses inscriptions passées restent comptées sans être rattachables à une personne.
 

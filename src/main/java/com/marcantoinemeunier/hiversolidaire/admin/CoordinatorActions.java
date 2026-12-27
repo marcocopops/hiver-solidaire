@@ -65,6 +65,14 @@ class CoordinatorActions {
         return planning.load(from, to);
     }
 
+    /** Texte libre des exports ; réenregistrer le même texte n'écrit rien. */
+    @Transactional
+    void updateExportText(UUID coordinatorId, UUID seasonId, String text) {
+        if (seasons.updateExportText(seasonId, text)) {
+            audit.record(coordinatorId, Action.EXPORT_TEXT_UPDATED, Target.season(seasonId));
+        }
+    }
+
     /** Réglages de la saison et régénération de ses soirées (refus si une soirée supprimée a des inscriptions). */
     @Transactional
     void updateSeason(UUID coordinatorId, UUID seasonId, SeasonForm form, String contact) {

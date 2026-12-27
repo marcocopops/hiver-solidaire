@@ -79,52 +79,150 @@
     <p class="aide" id="organizer-hint" th:text="#{admin.season.organizer.hint}">Affiché sur la page d’accueil.</p>
     <p class="erreur" th:if="${#fields.hasErrors('organizer')}" th:text="#{admin.season.error.organizer}">Organisateur.</p>
 </th:block>
-<!-- Coordonnées des inscrits par jour et par poste : tableau de la page des exports et de la page imprimable. -->
-<th:block th:fragment="contacts(days)">
-    <p th:if="${days.isEmpty()}" th:text="#{planning.none}">Aucune journée.</p>
-    <section class="impression__jour" th:each="day : ${days}">
-        <h2 th:text="${day.label}">Lun. 4 janv.</h2>
-        <div class="tableau-defilant">
-            <table class="tableau">
+<!-- Places manquantes d'un poste. -->
+<span class="planning__manque" th:fragment="missing(count)" th:if="${count > 0}" th:text="#{admin.print.missing(${count})}">1 place à pourvoir</span>
+
+<!-- Planning de la période, référent en tête : page des exports et page imprimable. -->
+<th:block th:fragment="sheet">
+    <section class="referent" th:if="${referent != null}">
+        <h2 th:text="#{admin.exports.referent.title(${fromLabel}, ${toLabel})}">Référent pour la période du 04 janvier au 10 janvier</h2>
+        <strong th:text="${referent.name}">Anne Martin</strong>
+        <strong class="telephone-lisible" th:text="${referent.phone}">06 39 98 00 01</strong>
+        <span th:text="${referent.email != null} ? ${referent.email} : #{admin.noEmail}">anne@example.org</span>
+    </section>
+    <p th:if="${sheet.days.isEmpty()}" th:text="#{planning.none}">Aucune journée.</p>
+    <th:block th:if="${display.name() == 'CALENDAR'}" th:each="calendar : ${sheet.calendars}">
+        <div class="calendrier-cadre" tabindex="0" role="region" th:attr="aria-label=#{admin.exports.display.CALENDAR}">
+            <table class="calendrier">
+                <colgroup>
+                    <col class="calendrier__activite">
+                    <col class="calendrier__jour" th:each="day : ${calendar.days}">
+                </colgroup>
+                <thead>
+                <tr>
+                    <th scope="col"><span class="hors-ecran" th:text="#{admin.exports.col.activity}">Activité</span></th>
+                    <th scope="col" th:each="day : ${calendar.days}"><th:block th:text="${day.weekday}">Lundi</th:block>
+                        <small th:text="${day.date}">4 janvier</small></th>
+                </tr>
+                </thead>
                 <tbody>
-                <tr th:each="post : ${day.posts}">
-                    <th scope="row" th:text="#{${post.postKey}}">Nuit</th>
-                    <td>
-                        <th:block th:each="person, iter : ${post.people}">
-                            <th:block th:text="${person.name} + ' (' + ${person.pseudo} + ') · ' + ${person.phone} + ' · '
-                                    + (${person.email != null} ? ${person.email} : #{admin.noEmail})">Martin Anne (AnneM) · +33600000001 · anne@example.org</th:block><br th:unless="${iter.last}">
+                <tr th:each="row : ${calendar.rows}">
+                    <th scope="row">
+                        <svg class="icone" aria-hidden="true" focusable="false"><use th:href="@{'/images/icones.svg#poste-' + ${row.post}}"></use></svg>
+                        <th:block th:text="#{${'planning.post.' + row.post}}">Dîner</th:block>
+                    </th>
+                    <td th:each="cell : ${row.cells}">
+                        <th:block th:if="${cell == null}">–</th:block>
+                        <th:block th:if="${cell != null}">
+                            <div class="calendrier__personne" th:each="person : ${cell.people}">
+                                <strong th:text="${person.name}">Anne Martin</strong>
+                                <span class="telephone-lisible" th:text="${person.phone}">06 39 98 00 01</span>
+                                <span class="calendrier__email" th:if="${person.email != null}"><th:block th:text="${person.emailLocalPart()}">anne</th:block><wbr><th:block th:text="${person.emailDomain()}">@example.org</th:block></span>
+                                <span class="calendrier__email" th:if="${person.email == null}" th:text="#{admin.noEmail}">Sans e-mail</span>
+                            </div>
+                            <span th:replace="~{admin/fragments :: missing(${cell.missing})}"></span>
                         </th:block>
-                        <strong th:if="${post.missing > 0}" th:text="#{admin.print.missing(${post.missing})}">1 place à pourvoir</strong>
                     </td>
                 </tr>
                 </tbody>
             </table>
         </div>
-    </section>
+    </th:block>
+    <th:block th:if="${display.name() == 'LIST'}" th:each="day : ${sheet.days}">
+        <div class="tableau-defilant">
+            <table class="liste-jour">
+                <caption th:text="${day.weekday + ' ' + day.date}">Lundi 4 janvier</caption>
+                <colgroup>
+                    <col class="liste-jour__col-activite">
+                    <col class="liste-jour__col-nom">
+                    <col class="liste-jour__col-pseudo">
+                    <col class="liste-jour__col-telephone">
+                    <col>
+                </colgroup>
+                <thead class="hors-ecran">
+                <tr>
+                    <th scope="col" th:text="#{admin.exports.col.activity}">Activité</th>
+                    <th scope="col" th:text="#{admin.col.name}">Nom et prénom</th>
+                    <th scope="col" th:text="#{admin.exports.col.pseudo}">Pseudo</th>
+                    <th scope="col" th:text="#{admin.col.phone}">Téléphone</th>
+                    <th scope="col" th:text="#{admin.exports.col.email}">E-mail</th>
+                </tr>
+                </thead>
+                <tbody th:each="line : ${day.posts}">
+                <tr th:each="person, iter : ${line.people}">
+                    <th scope="rowgroup" th:if="${iter.first}" th:rowspan="${line.people.size() + (line.missing > 0 ? 1 : 0)}">
+                        <span class="liste-jour__activite"><svg class="icone" aria-hidden="true" focusable="false"><use th:href="@{'/images/icones.svg#poste-' + ${line.post}}"></use></svg>
+                            <th:block th:text="#{${'planning.post.' + line.post}}">Dîner</th:block></span>
+                    </th>
+                    <td><strong th:text="${person.name}">Anne Martin</strong></td>
+                    <td th:text="${person.pseudo}">AnneM</td>
+                    <td class="telephone-lisible" th:text="${person.phone}">06 39 98 00 01</td>
+                    <td th:text="${person.email != null} ? ${person.email} : #{admin.noEmail}">anne@example.org</td>
+                </tr>
+                <tr th:if="${line.people.isEmpty() or line.missing > 0}">
+                    <th scope="rowgroup" th:if="${line.people.isEmpty()}">
+                        <span class="liste-jour__activite"><svg class="icone" aria-hidden="true" focusable="false"><use th:href="@{'/images/icones.svg#poste-' + ${line.post}}"></use></svg>
+                            <th:block th:text="#{${'planning.post.' + line.post}}">Dîner</th:block></span>
+                    </th>
+                    <td colspan="4"><span th:replace="~{admin/fragments :: missing(${line.missing})}"></span></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </th:block>
 </th:block>
 
-<!-- Page des exports : contenu de #tableau-export, le message si la période est refusée, sinon le tableau. -->
+<!-- Confirmation, sous le champ, que le texte libre est enregistré (htmx). -->
+<th:block th:fragment="textSaved" th:text="#{admin.exports.text.saved}">Enregistré</th:block>
+
+<!-- Page des exports : contenu de #tableau-export, le message si la période est refusée, sinon le planning. -->
 <th:block th:fragment="exportTable">
     <p class="erreur" role="alert" th:if="${error != null}" th:text="#{${error}(${maxDays})}">Période refusée.</p>
-    <th:block th:if="${error == null}" th:insert="~{admin/fragments :: contacts(${days})}"></th:block>
+    <th:block th:if="${error == null}" th:insert="~{admin/fragments :: sheet}"></th:block>
 </th:block>
 
+<!-- Retour à la prochaine semaine, caché quand elle est affichée ; garde le référent et l'affichage. oob : voir
+     exportActions. -->
+<a id="prochaine-semaine" class="bouton bouton--secondaire" th:fragment="nextWeek(oob)" th:hidden="${isNextWeek}"
+   th:href="@{/admin/exports(du=${nextWeekFrom},au=${nextWeekTo},referent=${referentId},affichage=${display.param()})}"
+   th:hx-swap-oob="${oob} ? 'true'" th:text="#{admin.exports.nextWeek}">Prochaine semaine</a>
+
+<!-- Adresses des bénévoles de la période, à coller dans un e-mail. Sans attribut name : jamais envoyé avec le formulaire. -->
+<div id="emails-periode" class="exports__emails" th:fragment="emails(oob)" th:hx-swap-oob="${oob} ? 'true'">
+    <label for="emails"><th:block th:text="#{admin.exports.emails}">E-mails de la période</th:block>
+        <span class="exports__compte" th:if="${sheet != null}"
+              th:text="#{admin.exports.emails.count(${sheet.emailCount()}, ${sheet.withoutEmailCount()})}">(12)</span></label>
+    <div class="exports__copie">
+        <input id="emails" type="text" readonly th:value="${sheet?.emails()}">
+        <button id="copier-emails" class="bouton bouton--secondaire avec-js" type="button"
+                th:disabled="${sheet == null or sheet.emailCount() == 0}"
+                th:attr="data-copied=#{admin.exports.emails.copied}" th:text="#{admin.exports.emails.copy}">Copier</button>
+    </div>
+</div>
+
 <!-- Boutons d'export de la période affichée (champs cachés), désactivés si la période est refusée. Formulaire distinct
-     de celui des dates : le jeton CSRF ne part jamais dans l'URL du GET « Afficher ». oob : renvoyé avec le tableau
+     de celui des réglages : le jeton CSRF ne part jamais dans l'URL du GET « Afficher ». oob : renvoyé avec le planning
      par le fragment htmx, il remplace celui de la page (hx-swap-oob). -->
 <form id="exports-actions" class="exports__actions" th:fragment="exportActions(oob)" method="post"
       th:action="@{/admin/exports/inscriptions.csv}" th:hx-swap-oob="${oob} ? 'true'">
     <input type="hidden" name="du" th:value="${period?.from}">
     <input type="hidden" name="au" th:value="${period?.to}">
-    <button class="bouton" type="submit" th:formaction="@{/admin/exports/impression}" formtarget="_blank"
-            th:disabled="${period == null}" th:text="#{admin.exports.print.submit}">Ouvrir la page imprimable</button>
+    <input type="hidden" name="referent" th:value="${referentId}">
+    <input type="hidden" name="affichage" th:value="${display.param()}">
     <button class="bouton bouton--secondaire" type="submit" th:disabled="${period == null}"
             th:text="#{admin.exports.csv.submit}">Exporter au format CSV</button>
+    <button id="telecharger-png" class="bouton bouton--secondaire avec-js" type="button" th:disabled="${period == null}"
+            th:attr="data-url=@{/admin/exports/impression},data-failed=#{admin.exports.png.failed}"
+            th:text="#{admin.exports.png.submit}">Télécharger en PNG</button>
+    <button class="bouton" type="submit" th:formaction="@{/admin/exports/impression}" formtarget="_blank"
+            th:disabled="${period == null}" th:text="#{admin.exports.print.submit}">Ouvrir la page imprimable</button>
 </form>
 
-<!-- Réponse du fragment htmx (GET /admin/exports/tableau) : le tableau, et les boutons pour la nouvelle période. -->
+<!-- Réponse du fragment htmx (GET /admin/exports/tableau) : le planning, et ce qui dépend de la période en haut. -->
 <th:block th:fragment="exportPartial">
     <th:block th:replace="~{admin/fragments :: exportTable}"></th:block>
+    <a th:replace="~{admin/fragments :: nextWeek(true)}"></a>
+    <div th:replace="~{admin/fragments :: emails(true)}"></div>
     <form th:replace="~{admin/fragments :: exportActions(true)}"></form>
 </th:block>
 </body>

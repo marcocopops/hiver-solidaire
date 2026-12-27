@@ -76,6 +76,18 @@ public final class Browser {
         return post("/connexion", all);
     }
 
+    /** POST envoyé par htmx (en-tête {@code HX-Request}), avec le jeton CSRF de la dernière page lue. */
+    public MockHttpServletResponse postHtmx(String url, String... params) throws Exception {
+        var request = MockMvcRequestBuilders.post(url).header("HX-Request", "true");
+        if (lastCsrfToken != null) {
+            request.param("_csrf", lastCsrfToken);
+        }
+        for (int i = 0; i < params.length; i += 2) {
+            request.param(params[i], params[i + 1]);
+        }
+        return perform(request);
+    }
+
     /** POST sans jeton CSRF. */
     public MockHttpServletResponse postWithoutCsrf(String url, String... params) throws Exception {
         var request = MockMvcRequestBuilders.post(url);
