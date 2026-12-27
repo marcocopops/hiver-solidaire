@@ -1018,18 +1018,141 @@ a:hover {
     flex: 1 1 12rem;
 }
 
-/* Page des exports : dates et boutons sur une ligne, qui passent à la ligne sur un téléphone. */
-.exports__barre {
+/* Page des exports : plus large que le reste du back-office, pour les 7 colonnes du calendrier. */
+.page--exports,
+.entete:has(+ .page--exports),
+.page--exports + .pied {
+    --largeur-contenu: 88rem;
+}
+
+/* Lu par les lecteurs d'écran, invisible à l'écran et à l'impression. */
+.hors-ecran {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.bouton[hidden] {
+    display: none;
+}
+
+.exports__reglages {
+    margin: 0 0 var(--esp-5);
+    padding: var(--esp-5);
+    border-radius: var(--rayon-carte);
+    background: var(--surface);
+    box-shadow: var(--ombre);
+}
+
+.exports__ligne {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
     gap: var(--esp-4);
-    margin-bottom: var(--esp-5);
 }
 
-.exports__periode {
-    flex: 2 1 20rem;
+.exports__reglages label {
+    display: block;
+    margin-bottom: var(--esp-1);
+}
+
+.exports__reglages .bouton {
+    align-self: flex-end;
+    width: auto;
+}
+
+.exports__date {
+    flex: 0 1 12rem;
+}
+
+.exports__referent {
+    flex: 1 1 18rem;
+}
+
+.exports__emails {
+    flex: 2 1 24rem;
+    min-width: 0;
+}
+
+.exports__compte {
+    color: var(--texte-secondaire);
+    font-weight: 400;
+}
+
+.exports__copie {
+    display: flex;
+    gap: var(--esp-2);
+}
+
+.formulaire .exports__copie input {
+    flex: 1 1 auto;
+    min-width: 0;
+    text-overflow: ellipsis;
+}
+
+/* Référent : champ de recherche posé par exports.js sur la liste déroulante. */
+.recherche {
+    position: relative;
+}
+
+.recherche__effacer {
+    position: absolute;
+    top: 0.125rem;
+    right: 0.125rem;
+    width: var(--cible-tactile);
+    height: var(--cible-tactile);
+    border: 0;
+    border-radius: var(--rayon-champ);
+    background: none;
+    color: var(--texte-secondaire);
+    font-size: 1.5rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.recherche__resultats {
+    position: absolute;
+    top: calc(100% + var(--esp-1));
+    right: 0;
+    left: 0;
+    z-index: 10;
     margin: 0;
+    padding: var(--esp-2);
+    border-radius: var(--rayon-champ);
+    background: var(--surface);
+    box-shadow: 0 8px 24px rgba(31, 42, 68, 0.25);
+    list-style: none;
+}
+
+.recherche__resultats li {
+    padding: var(--esp-2) var(--esp-3);
+    border-radius: var(--esp-2);
+}
+
+.recherche__resultats [role="option"] {
+    cursor: pointer;
+}
+
+.recherche__resultats [aria-selected="true"] {
+    background: var(--nuit-clair);
+}
+
+.recherche__resultats small {
+    margin-left: var(--esp-2);
+    color: var(--texte-secondaire);
+    font-size: 0.875rem;
+}
+
+.exports__barre {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--esp-3);
+    margin-bottom: var(--esp-4);
 }
 
 .exports__actions {
@@ -1038,8 +1161,231 @@ a:hover {
     gap: var(--esp-3);
 }
 
+/* Bascule entre deux affichages : des boutons radio, donc utilisable au clavier. */
+.bascule {
+    display: inline-flex;
+    margin: 0;
+    padding: var(--esp-1);
+    border: 1.5px solid var(--contour);
+    border-radius: var(--rayon-pilule);
+    background: var(--surface);
+}
+
+.bascule label {
+    position: relative;
+    cursor: pointer;
+}
+
+.bascule input {
+    position: absolute;
+    opacity: 0;
+}
+
+.bascule span {
+    display: flex;
+    align-items: center;
+    min-height: 2.5rem;
+    padding: 0 var(--esp-5);
+    border-radius: var(--rayon-pilule);
+    font-weight: 700;
+}
+
+.bascule input:checked + span {
+    background: var(--prune);
+    color: var(--nuit-texte);
+}
+
+.bascule input:focus-visible + span {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+}
+
+/* Planning avec coordonnées (écran et page imprimable). */
+.telephone-lisible {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.referent {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--esp-1) var(--esp-6);
+    margin-bottom: var(--esp-4);
+    padding: var(--esp-3) var(--esp-4);
+    border-left: 5px solid var(--prune);
+    border-radius: var(--esp-2);
+    background: var(--surface);
+}
+
+.referent h2 {
+    margin: 0;
+    color: var(--prune);
+    font-size: 1rem;
+}
+
+.referent strong {
+    font-size: 1.125rem;
+}
+
+.planning__manque {
+    display: block;
+    color: var(--ambre-texte);
+    font-size: 0.9375rem;
+    font-weight: 700;
+}
+
+/* Calendrier : une colonne par jour, une ligne par activité. Largeurs fixes : au-delà d'une semaine, le tableau
+   dépasse son cadre et défile à droite ; la colonne des activités reste en place. */
+.calendrier-cadre {
+    margin-bottom: var(--esp-5);
+    overflow-x: auto;
+    border: 1px solid var(--separateur);
+    border-radius: var(--rayon-champ);
+    background: var(--surface);
+}
+
+.calendrier {
+    width: 100%;
+    border-spacing: 0;
+    table-layout: fixed;
+}
+
+.calendrier__activite {
+    width: 10.25rem;
+}
+
+.calendrier__jour {
+    width: 10.5rem;
+}
+
+.calendrier th,
+.calendrier td {
+    padding: 0.625rem;
+    border-right: 1px solid var(--separateur);
+    text-align: left;
+    vertical-align: top;
+}
+
+.calendrier tr > :last-child {
+    border-right: 0;
+}
+
+.calendrier thead th {
+    background: var(--prune);
+    color: var(--nuit-texte);
+}
+
+.calendrier thead small {
+    display: block;
+    font-size: 0.875rem;
+    font-weight: 400;
+}
+
+.calendrier tr > :first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+}
+
+.calendrier tbody th {
+    color: var(--prune);
+    font-size: 0.9375rem;
+}
+
+.calendrier tbody .icone {
+    display: block;
+    margin-bottom: var(--esp-1);
+}
+
+/* Une ligne sur deux teintée : activités du calendrier, activités de chaque journée de la liste. */
+.calendrier tbody tr > *,
+.liste-jour tbody > tr > * {
+    background: var(--surface);
+}
+
+.calendrier tbody tr:nth-child(odd) > *,
+.liste-jour tbody:nth-of-type(odd) > tr > * {
+    background: var(--prune-clair);
+}
+
+.calendrier__personne + .calendrier__personne,
+.calendrier__personne + .planning__manque {
+    margin-top: var(--esp-3);
+}
+
+.calendrier__personne > * {
+    display: block;
+    line-height: 1.35;
+}
+
+.calendrier__personne .telephone-lisible {
+    font-size: 0.9375rem;
+}
+
+.calendrier__email {
+    color: var(--texte-secondaire);
+    font-size: 0.8125rem;
+    overflow-wrap: anywhere;
+}
+
+/* Liste : un tableau par journée, mêmes largeurs de colonnes partout pour garder l'alignement. */
+.liste-jour {
+    width: 100%;
+    min-width: 46rem;
+    margin-bottom: var(--esp-5);
+    border-spacing: 0;
+    table-layout: fixed;
+}
+
+.liste-jour caption {
+    padding: var(--esp-2) var(--esp-3);
+    border-radius: var(--esp-2) var(--esp-2) 0 0;
+    background: var(--prune);
+    color: var(--nuit-texte);
+    font-size: 1.0625rem;
+    font-weight: 700;
+    text-align: left;
+}
+
+.liste-jour th,
+.liste-jour td {
+    padding: var(--esp-2) var(--esp-3);
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+}
+
+.liste-jour tbody th {
+    color: var(--prune);
+}
+
+.liste-jour__col-activite {
+    width: 22%;
+}
+
+.liste-jour__col-nom {
+    width: 23%;
+}
+
+.liste-jour__col-pseudo,
+.liste-jour__col-telephone {
+    width: 14%;
+}
+
+.liste-jour__activite {
+    display: flex;
+    align-items: center;
+    gap: var(--esp-2);
+}
+
 /* Avec JavaScript (classe posée par exports.js), le tableau suit les dates : le bouton « Afficher » est masqué. */
 .js .sans-js {
+    display: none;
+}
+
+/* Bouton qui n'agit qu'avec JavaScript. */
+html:not(.js) .avec-js {
     display: none;
 }
 
@@ -1067,12 +1413,128 @@ a:hover {
         padding: 0;
     }
 
-    .impression__jour {
+    .calendrier-cadre,
+    .tableau-defilant {
+        margin: 0;
+        overflow: visible;
+        border-radius: 0;
+    }
+
+    /* Les lignes teintées et les en-têtes prune restent visibles sur le papier. */
+    .impression {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    .impression .entete h1 {
+        margin: 0 0 2mm;
+        font-size: 14pt;
+    }
+
+    .referent {
+        gap: 1mm 5mm;
+        margin-bottom: 3mm;
+        padding: 2mm 3mm;
+    }
+
+    .referent h2,
+    .referent strong {
+        font-size: 11pt;
+    }
+
+    /* Calendrier : A4 paysage, une semaine par page. */
+    .impression--calendrier {
+        page: calendrier;
+    }
+
+    .calendrier-cadre + .calendrier-cadre {
+        break-before: page;
+    }
+
+    .calendrier__activite {
+        width: 33mm;
+    }
+
+    .calendrier__jour {
+        width: auto;
+    }
+
+    .calendrier th,
+    .calendrier td {
+        padding: 1.3mm 1.5mm;
+    }
+
+    .calendrier tr > :first-child {
+        position: static;
+    }
+
+    .calendrier tbody tr {
         break-inside: avoid;
     }
 
-    .tableau th,
-    .tableau td {
-        padding: 0.2rem 0.4rem;
+    .calendrier thead th {
+        font-size: 11pt;
     }
+
+    .calendrier tbody th {
+        font-size: 9pt;
+    }
+
+    .calendrier__personne + .calendrier__personne,
+    .calendrier__personne + .planning__manque {
+        margin-top: 1.5mm;
+    }
+
+    .calendrier__personne > * {
+        line-height: 1.25;
+    }
+
+    .calendrier__personne > strong {
+        font-size: 10.5pt;
+    }
+
+    .calendrier__personne .telephone-lisible {
+        font-size: 10pt;
+    }
+
+    .calendrier__email {
+        color: var(--texte);
+        font-size: 8pt;
+    }
+
+    .planning__manque {
+        font-size: 9.5pt;
+    }
+
+    /* Liste : A4 portrait, une journée n'est jamais coupée. */
+    .impression--liste {
+        page: liste;
+    }
+
+    .liste-jour {
+        min-width: 0;
+        margin-bottom: 3.5mm;
+        break-inside: avoid;
+    }
+
+    .liste-jour caption {
+        padding: 1mm 2mm;
+        font-size: 10.5pt;
+    }
+
+    .liste-jour th,
+    .liste-jour td {
+        padding: 0.7mm 2mm;
+        font-size: 9pt;
+    }
+}
+
+@page calendrier {
+    size: A4 landscape;
+    margin: 9mm;
+}
+
+@page liste {
+    size: A4 portrait;
+    margin: 11mm;
 }

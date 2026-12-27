@@ -11,6 +11,8 @@ import com.marcantoinemeunier.hiversolidaire.TestcontainersConfiguration;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,7 +28,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 /**
  * Exports (§6, §8) : tableau de la période à l'écran (page et fragment htmx, non audités), page imprimable et CSV
- * (POST audités) ; 7 prochains jours par défaut, 31 jours au plus.
+ * (POST audités) ; prochaine semaine par défaut, 31 jours au plus.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -34,9 +36,10 @@ import org.springframework.test.web.servlet.MockMvc;
 @ExtendWith(OutputCaptureExtension.class)
 class ExportTest {
 
-    /** Mardi 5 et samedi 9 janvier 2027 : dans les 7 jours qui suivent l'horloge de test (lundi 4). */
+    /** Mardi 5 et samedi 9 janvier 2027 : la semaine de l'horloge de test (lundi 4). NEXT : la semaine suivante. */
     private static final LocalDate SOON = LocalDate.of(2027, 1, 5);
     private static final LocalDate WEEKEND = LocalDate.of(2027, 1, 9);
+    private static final LocalDate NEXT = LocalDate.of(2027, 1, 12);
     private static final LocalDate LATER = LocalDate.of(2027, 2, 24);
 
     @Autowired
@@ -61,7 +64,7 @@ class ExportTest {
     @AfterEach
     void clean() {
         // Un petit-déjeuner inscrit depuis la journée D appartient à la soirée D-1 (ADR-0009) : on nettoie les deux.
-        for (var date : new LocalDate[] {SOON, WEEKEND.minusDays(1), WEEKEND, LATER}) {
+        for (var date : new LocalDate[] {SOON, WEEKEND.minusDays(1), WEEKEND, NEXT, LATER}) {
             jdbc.update("DELETE FROM coordinator_alert WHERE evening_id = (SELECT id FROM evening WHERE evening_date = ?)",
                     date);
             jdbc.update("DELETE FROM registration WHERE evening_id = (SELECT id FROM evening WHERE evening_date = ?)",
@@ -123,19 +126,21 @@ class ExportTest {
 
 
     @Test
-    void the_page_shows_the_next_7_days_with_contact_details_without_audit(CapturedOutput output) throws Exception {
+    void the_page_shows_the_next_week_with_contact_details_without_audit(CapturedOutput output) throws Exception {
         var anne = volunteers.volunteer();
-        TestVolunteers.register(anne.browser(), SOON, "NIGHT_AND_DINNER");
+        TestVolunteers.register(anne.browser(), NEXT, "NIGHT_AND_DINNER");
         var coordinator = volunteers.coordinator();
 
         var response = coordinator.browser().get("/admin/exports");
 
         assertThat(response.getStatus()).isEqualTo(200);
         assertThat(response.getContentAsString())
-                .contains("value=\"2027-01-04\"").contains("value=\"2027-01-10\"")
+                .contains("value=\"2027-01-11\"").contains("value=\"2027-01-17\"")
                 .contains("Ouvrir la page imprimable").contains("Exporter au format CSV").contains("Afficher")
-                .contains("Mar. 5 janv.").contains("Dim. 10 janv.").doesNotContain("Lun. 11 janv.")
-                .contains("Martin Anne (" + anne.pseudo() + ")").contains("+33600000001").contains(anne.email())
+                .contains("11 janvier").contains("17 janvier").doesNotContain("10 janvier").doesNotContain("18 janvier")
+                .contains("Anne Martin").contains("06 00 00 00 01").contains(anne.email())
+                .contains("class=\"calendrier\"").doesNotContain("class=\"liste-jour\"")
+                .contains("images/icones.svg#poste-BREAKFAST")
                 .contains("hx-get=\"/admin/exports/tableau\"")
                 .contains("src=\"/js/htmx-2.0.4.min.js\"").contains("src=\"/js/exports.js\"");
         assertThat(audits(coordinator.id(), "PRINTABLE_PLANNING_VIEWED")).isZero();
@@ -149,8 +154,8 @@ class ExportTest {
 
         var html = browser.get("/admin/exports?du=2027-01-06&au=2027-01-08").getContentAsString();
 
-        assertThat(html).contains("Mer. 6 janv.").contains("Ven. 8 janv.").doesNotContain("Mar. 5 janv.")
-                .doesNotContain("Sam. 9 janv.")
+        assertThat(html).contains("6 janvier").contains("8 janvier").doesNotContain("5 janvier")
+                .doesNotContain("9 janvier")
                 .contains("type=\"hidden\" name=\"du\" value=\"2027-01-06\"")
                 .contains("type=\"hidden\" name=\"au\" value=\"2027-01-08\"");
     }
@@ -166,12 +171,12 @@ class ExportTest {
         browser.post("/admin/inscriptions/nouvelle", "jour", WEEKEND.toString(), "benevole", noEmail.toString(), "choix",
                 "BREAKFAST");
 
-        var response = browser.get("/admin/exports/tableau?du=2027-01-05&au=2027-01-09");
+        var response = browser.get("/admin/exports/tableau?du=2027-01-05&au=2027-01-09&affichage=liste");
 
         assertThat(response.getStatus()).isEqualTo(200);
         assertThat(response.getContentAsString()).doesNotContain("<html").doesNotContain("<header")
-                .contains("Martin Anne (" + anne.pseudo() + ")").contains(anne.email())
-                .contains("(" + pseudo + ")").contains("Sans e-mail")
+                .contains("Anne Martin").contains(anne.pseudo()).contains(anne.email())
+                .contains(pseudo).contains("Sans e-mail")
                 .contains("hx-swap-oob=\"true\"").contains("name=\"_csrf\"")
                 .contains("type=\"hidden\" name=\"du\" value=\"2027-01-05\"")
                 .contains("type=\"hidden\" name=\"au\" value=\"2027-01-09\"")
@@ -256,15 +261,136 @@ class ExportTest {
         var response = browser.post("/admin/exports/impression", "du", "2027-01-05", "au", "2027-01-06");
 
         assertThat(response.getStatus()).isEqualTo(200);
-        assertThat(response.getContentAsString()).contains("Planning du mar. 5 janv. au mer. 6 janv.")
-                .contains("Mar. 5 janv.").contains("Mer. 6 janv.").doesNotContain("Jeu. 7 janv.")
-                .doesNotContain("Lun. 4 janv.")
-                .contains("Martin Anne (" + anne.pseudo() + ")").contains("+33600000001").contains(anne.email())
+        assertThat(response.getContentAsString()).contains("Planning du 05 janvier au 06 janvier")
+                .contains("5 janvier").contains("6 janvier").doesNotContain("7 janvier")
+                .doesNotContain("4 janvier")
+                .contains("Anne Martin").contains("06 00 00 00 01").contains(emailInCalendar(anne.email()))
                 .contains("place à pourvoir")
                 .doesNotContain("htmx");
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM audit_log WHERE coordinator_id = ? AND action = 'PRINTABLE_PLANNING_VIEWED'
                     AND period_from = DATE '2027-01-05' AND period_to = DATE '2027-01-06'
                 """, Integer.class, coordinator.id())).isEqualTo(1);
+    }
+
+    /** Dans le calendrier, l'adresse peut passer à la ligne avant l'arobase. */
+    private static String emailInCalendar(String email) {
+        return email.replace("@", "<wbr>@");
+    }
+
+    private static String section(String html, String start, String end) {
+        var from = html.indexOf(start);
+        assertThat(from).as(start).isNotNegative();
+        return html.substring(from, html.indexOf(end, from));
+    }
+
+    @Test
+    void the_emails_of_the_period_are_listed_once_each_separated_by_semicolons() throws Exception {
+        var anne = volunteers.volunteer();
+        TestVolunteers.register(anne.browser(), SOON, "NIGHT_AND_DINNER");
+        TestVolunteers.register(anne.browser(), WEEKEND, "NIGHT_AND_DINNER");
+        var paul = volunteers.volunteer();
+        TestVolunteers.register(paul.browser(), SOON, "NIGHT_AND_DINNER");
+        var outside = volunteers.volunteer();
+        TestVolunteers.register(outside.browser(), NEXT, "NIGHT_AND_DINNER");
+        var browser = volunteers.coordinator().browser();
+        var noEmail = formulaVolunteer(Browser.uniquePseudo());
+        browser.get("/admin/inscriptions/nouvelle?jour=" + WEEKEND + "&benevole=" + noEmail + "&choix=BREAKFAST");
+        browser.post("/admin/inscriptions/nouvelle", "jour", WEEKEND.toString(), "benevole", noEmail.toString(), "choix",
+                "BREAKFAST");
+
+        for (var path : new String[] {"/admin/exports", "/admin/exports/tableau"}) {
+            var html = browser.get(path + "?du=2027-01-05&au=2027-01-09").getContentAsString();
+            var field = section(html, "<div id=\"emails-periode\"", "</div>");
+
+            assertThat(field).as(path)
+                    .contains("value=\"" + Stream.of(anne.email(), paul.email()).sorted()
+                            .collect(Collectors.joining("; ")) + "\"")
+                    .contains("(2, 1 bénévole sans e-mail)")
+                    .doesNotContain(outside.email()).doesNotContain(" name=");
+        }
+    }
+
+    @Test
+    void the_referent_is_shown_on_the_page_the_fragment_and_the_printable_page_without_being_stored() throws Exception {
+        var anne = volunteers.volunteer();
+        var id = anne.id().toString();
+        var browser = volunteers.coordinator().browser();
+        var query = "?du=2027-01-04&au=2027-01-10&referent=" + id;
+
+        for (var display : new String[] {"calendrier", "liste"}) {
+            browser.get("/admin/exports");
+            for (var html : new String[] {
+                    browser.get("/admin/exports" + query + "&affichage=" + display).getContentAsString(),
+                    browser.get("/admin/exports/tableau" + query + "&affichage=" + display).getContentAsString(),
+                    printed(browser, display, id)}) {
+                assertThat(section(html, "<section class=\"referent\"", "</section>")).as(display)
+                        .contains("Référent pour la période du 04 janvier au 10 janvier")
+                        .contains("Anne Martin").contains("06 00 00 00 01").contains(anne.email());
+            }
+        }
+        // Rien n'est gardé d'une visite à l'autre.
+        assertThat(browser.get("/admin/exports").getContentAsString()).doesNotContain("<section class=\"referent\"");
+    }
+
+    private String printed(Browser browser, String display, String referent) throws Exception {
+        browser.get("/admin/exports");
+        return browser.post("/admin/exports/impression", "du", "2027-01-04", "au", "2027-01-10", "affichage", display,
+                "referent", referent).getContentAsString();
+    }
+
+    @Test
+    void an_unknown_or_malformed_referent_is_ignored() throws Exception {
+        var browser = volunteers.coordinator().browser();
+
+        for (var referent : new String[] {"", "inconnu", UUID.randomUUID().toString(), "%3Cscript%3E"}) {
+            var response = browser.get("/admin/exports?referent=" + referent);
+
+            assertThat(response.getStatus()).as(referent).isEqualTo(200);
+            assertThat(response.getContentAsString()).as(referent).doesNotContain("<section class=\"referent\"")
+                    .doesNotContain("inconnu").doesNotContain("<script>");
+        }
+    }
+
+    @Test
+    void the_printable_page_follows_the_chosen_display_and_never_lists_the_emails_field() throws Exception {
+        var browser = volunteers.coordinator().browser();
+
+        assertThat(printed(browser, "calendrier", "")).contains("impression--calendrier")
+                .contains("class=\"calendrier\"").doesNotContain("class=\"liste-jour\"")
+                .doesNotContain("emails-periode");
+        assertThat(printed(browser, "liste", "")).contains("impression--liste")
+                .contains("class=\"liste-jour\"").doesNotContain("class=\"calendrier\"")
+                .doesNotContain("emails-periode");
+        // Valeur inconnue : le calendrier.
+        assertThat(printed(browser, "autre", "")).contains("impression--calendrier");
+    }
+
+    @Test
+    void two_weeks_make_one_calendar_on_screen_and_two_on_paper() throws Exception {
+        var browser = volunteers.coordinator().browser();
+        browser.get("/admin/exports");
+
+        var screen = browser.get("/admin/exports?du=2027-01-04&au=2027-01-17").getContentAsString();
+        browser.get("/admin/exports");
+        var paper = browser.post("/admin/exports/impression", "du", "2027-01-04", "au", "2027-01-17")
+                .getContentAsString();
+
+        assertThat(screen.split("class=\"calendrier\"", -1)).hasSize(2);
+        assertThat(paper.split("class=\"calendrier\"", -1)).hasSize(3);
+    }
+
+    @Test
+    void the_next_week_button_is_hidden_only_when_that_week_is_shown() throws Exception {
+        var browser = volunteers.coordinator().browser();
+
+        assertThat(section(browser.get("/admin/exports").getContentAsString(), "<a id=\"prochaine-semaine\"", ">"))
+                .contains("hidden");
+        for (var dates : new String[] {"du=2027-01-04&au=2027-01-10", "du=2027-01-10&au=2027-01-04"}) {
+            assertThat(section(browser.get("/admin/exports/tableau?" + dates + "&affichage=liste").getContentAsString(),
+                    "<a id=\"prochaine-semaine\"", ">"))
+                    .doesNotContain("hidden").contains("du=2027-01-11").contains("au=2027-01-17")
+                    .contains("affichage=liste");
+        }
     }
 }

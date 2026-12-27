@@ -26,6 +26,14 @@ class DayLabelFormatterTest {
     }
 
     @Test
+    void the_exports_use_full_names() {
+        assertThat(DayLabelFormatter.weekday(LocalDate.of(2027, 1, 4))).isEqualTo("Lundi");
+        assertThat(DayLabelFormatter.dayAndMonth(LocalDate.of(2027, 1, 4))).isEqualTo("4 janvier");
+        assertThat(DayLabelFormatter.dayAndMonth(LocalDate.of(2027, 2, 1))).isEqualTo("1er février");
+        assertThat(DayLabelFormatter.periodBound(LocalDate.of(2027, 1, 4))).isEqualTo("04 janvier");
+    }
+
+    @Test
     void a_deadline_gives_the_day_and_the_time() {
         assertThat(DayLabelFormatter.deadline(LocalDate.of(2027, 1, 7).atTime(23, 59)))
                 .isEqualTo("jeu. 7 janv. à 23 h 59");

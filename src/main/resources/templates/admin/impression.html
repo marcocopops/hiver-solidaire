@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="fr" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments :: head(#{admin.print.title(${from}, ${to})})}"></head>
-<body>
-<header th:replace="~{fragments :: entete(#{admin.print.title(${from}, ${to})}, true)}"></header>
-<main class="page page--large">
-    <th:block th:replace="~{admin/fragments :: contacts(${days})}"></th:block>
+<head th:replace="~{fragments :: head(#{admin.print.title(${fromLabel}, ${toLabel})})}"></head>
+<body th:class="${'impression impression--' + display.param()}">
+<header th:replace="~{fragments :: entete(#{admin.print.title(${fromLabel}, ${toLabel})}, true)}"></header>
+<main class="page page--large page--exports">
+    <th:block th:replace="~{admin/fragments :: sheet}"></th:block>
 </main>
 </body>
 </html>

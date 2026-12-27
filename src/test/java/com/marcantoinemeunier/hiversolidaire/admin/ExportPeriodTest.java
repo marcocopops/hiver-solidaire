@@ -6,22 +6,48 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 
-/** Période des exports : 7 prochains jours par défaut, 31 jours au plus, bornes comprises. */
+/** Période des exports : prochaine semaine par défaut, 31 jours au plus, bornes comprises. */
 class ExportPeriodTest {
 
-    private static final LocalDate TODAY = LocalDate.of(2027, 1, 4);
+    private static final LocalDate FIRST_EVENING = LocalDate.of(2027, 1, 4);
+    private static final ExportPeriod NEXT_WEEK = week(LocalDate.of(2027, 1, 11));
+
+    private static ExportPeriod week(LocalDate monday) {
+        return new ExportPeriod(monday, monday.plusDays(6));
+    }
 
     @Test
-    void without_dates_the_period_is_the_next_7_days() {
-        var period = ExportPeriod.orDefault(null, null, TODAY);
+    void the_next_week_runs_from_the_following_monday_to_sunday() {
+        // Du lundi 11 au dimanche 17 janvier : toujours la semaine du lundi 18.
+        for (var day = LocalDate.of(2027, 1, 11); day.isBefore(LocalDate.of(2027, 1, 18)); day = day.plusDays(1)) {
+            assertThat(ExportPeriod.nextWeek(day, FIRST_EVENING)).as(day.toString())
+                    .isEqualTo(week(LocalDate.of(2027, 1, 18)));
+        }
+    }
 
-        assertThat(period.from()).isEqualTo(TODAY);
-        assertThat(period.to()).isEqualTo(LocalDate.of(2027, 1, 10));
+    @Test
+    void before_the_season_the_next_week_is_its_first_week() {
+        assertThat(ExportPeriod.nextWeek(LocalDate.of(2026, 12, 14), FIRST_EVENING)).isEqualTo(week(FIRST_EVENING));
+        assertThat(ExportPeriod.nextWeek(LocalDate.of(2027, 1, 3), FIRST_EVENING)).isEqualTo(week(FIRST_EVENING));
+        // Saison qui commence un mercredi : sa première semaine part du lundi, même si l'on est déjà ce lundi.
+        assertThat(ExportPeriod.nextWeek(LocalDate.of(2027, 1, 4), LocalDate.of(2027, 1, 6)))
+                .isEqualTo(week(LocalDate.of(2027, 1, 4)));
+    }
+
+    @Test
+    void from_the_first_evening_or_without_a_season_the_next_week_follows_today() {
+        assertThat(ExportPeriod.nextWeek(FIRST_EVENING, FIRST_EVENING)).isEqualTo(NEXT_WEEK);
+        assertThat(ExportPeriod.nextWeek(LocalDate.of(2027, 1, 6), null)).isEqualTo(NEXT_WEEK);
+    }
+
+    @Test
+    void without_dates_the_period_is_the_next_week() {
+        assertThat(ExportPeriod.orDefault(null, null, NEXT_WEEK)).isEqualTo(NEXT_WEEK);
     }
 
     @Test
     void a_single_missing_date_is_not_replaced_by_the_default() {
-        assertThatThrownBy(() -> ExportPeriod.orDefault("2027-01-12", null, TODAY))
+        assertThatThrownBy(() -> ExportPeriod.orDefault("2027-01-12", null, NEXT_WEEK))
                 .isInstanceOf(ExportPeriod.InvalidPeriodException.class);
     }
 

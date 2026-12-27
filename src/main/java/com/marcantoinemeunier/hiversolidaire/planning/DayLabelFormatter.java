@@ -15,6 +15,10 @@ public final class DayLabelFormatter {
     private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MMM", Locale.FRENCH);
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("H 'h' mm", Locale.FRENCH);
 
+    private static final DateTimeFormatter WEEKDAY = DateTimeFormatter.ofPattern("EEEE", Locale.FRENCH);
+    private static final DateTimeFormatter FULL_MONTH = DateTimeFormatter.ofPattern("MMMM", Locale.FRENCH);
+    private static final DateTimeFormatter PERIOD_BOUND = DateTimeFormatter.ofPattern("dd MMMM", Locale.FRENCH);
+
     private DayLabelFormatter() {
     }
 
@@ -28,6 +32,22 @@ public final class DayLabelFormatter {
     public static String inline(LocalDate day) {
         var dayOfMonth = day.getDayOfMonth() == 1 ? "1er" : String.valueOf(day.getDayOfMonth());
         return DAY_OF_WEEK.format(day) + " " + dayOfMonth + " " + MONTH.format(day);
+    }
+
+    /** Colonne du calendrier des exports : « Lundi ». */
+    public static String weekday(LocalDate day) {
+        var name = WEEKDAY.format(day);
+        return Character.toUpperCase(name.charAt(0)) + name.substring(1);
+    }
+
+    /** Sous le jour de la semaine : « 4 janvier », « 1er février ». */
+    public static String dayAndMonth(LocalDate day) {
+        return (day.getDayOfMonth() == 1 ? "1er" : String.valueOf(day.getDayOfMonth())) + " " + FULL_MONTH.format(day);
+    }
+
+    /** Borne d'une période, sur deux chiffres : « 04 janvier ». */
+    public static String periodBound(LocalDate day) {
+        return PERIOD_BOUND.format(day);
     }
 
     /** Date limite de désinscription (R6), calculée, jamais une formule : « jeu. 7 janv. à 23 h 59 ». */

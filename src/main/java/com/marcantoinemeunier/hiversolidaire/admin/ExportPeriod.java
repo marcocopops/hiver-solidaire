@@ -1,8 +1,10 @@
 package com.marcantoinemeunier.hiversolidaire.admin;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
+import java.time.temporal.TemporalAdjusters;
 
 /**
  * Période des exports (tableau à l'écran, page imprimable, CSV), bornes comprises, selon le jour de l'activité.
@@ -12,15 +14,25 @@ record ExportPeriod(LocalDate from, LocalDate to) {
 
     /** Durée maximale d'une période, en jours. */
     static final int MAX_DAYS = 31;
-    /** Période par défaut : aujourd'hui et les 6 jours suivants. */
-    static final int DEFAULT_DAYS = 7;
+    /** Une semaine, du lundi au dimanche. */
+    static final int WEEK_DAYS = 7;
 
-    /** Période saisie ; les 7 prochains jours si aucune date n'est donnée (première ouverture de la page). */
-    static ExportPeriod orDefault(String from, String to, LocalDate today) {
-        if (from == null && to == null) {
-            return new ExportPeriod(today, today.plusDays(DEFAULT_DAYS - 1));
-        }
-        return parse(from, to);
+    /**
+     * Prochaine semaine, du lundi au dimanche : celle qui suit la semaine en cours (un lundi, la semaine d'après) ou,
+     * tant que la saison n'a pas commencé, celle de sa première soirée.
+     *
+     * @param firstEvening première soirée de la saison courante, {@code null} sans saison
+     */
+    static ExportPeriod nextWeek(LocalDate today, LocalDate firstEvening) {
+        var monday = firstEvening != null && today.isBefore(firstEvening)
+                ? firstEvening.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+                : today.with(TemporalAdjusters.next(DayOfWeek.MONDAY));
+        return new ExportPeriod(monday, monday.plusDays(WEEK_DAYS - 1));
+    }
+
+    /** Période saisie ; {@code nextWeek} si aucune date n'est donnée (première ouverture de la page). */
+    static ExportPeriod orDefault(String from, String to, ExportPeriod nextWeek) {
+        return from == null && to == null ? nextWeek : parse(from, to);
     }
 
     /**

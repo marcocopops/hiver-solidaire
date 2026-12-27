@@ -3,23 +3,49 @@
 <head th:replace="~{fragments :: head(#{admin.exports.title})}"></head>
 <body>
 <header th:replace="~{fragments :: entete(#{admin.exports.title}, true)}"></header>
-<main class="page page--large">
-    <!-- Dates de la période : un changement recharge le tableau par htmx ; sans JavaScript, « Afficher » envoie le
-         formulaire en GET. -->
-    <div class="exports__barre">
-        <form id="periode" class="formulaire formulaire--ligne exports__periode" th:action="@{/admin/exports}" method="get"
-              th:hx-get="@{/admin/exports/tableau}" hx-trigger="change" hx-target="#tableau-export" hx-swap="innerHTML"
-              hx-sync="this:replace">
-            <div>
+<main class="page page--large page--exports">
+    <!-- Réglages : un changement recharge le planning par htmx ; sans JavaScript, « Afficher » envoie le formulaire en
+         GET. autocomplete="off" : au rechargement, Firefox garderait sinon des réglages différents du planning. -->
+    <form id="periode" class="formulaire exports__reglages" autocomplete="off" th:action="@{/admin/exports}" method="get"
+          th:hx-get="@{/admin/exports/tableau}" hx-trigger="change, change from:#affichage" hx-target="#tableau-export"
+          hx-swap="innerHTML" hx-sync="this:replace">
+        <div class="exports__ligne">
+            <div class="exports__date">
                 <label for="du" th:text="#{admin.exports.from}">Du</label>
                 <input id="du" type="date" name="du" required th:value="${from}">
             </div>
-            <div>
+            <div class="exports__date">
                 <label for="au" th:text="#{admin.exports.to}">Au</label>
                 <input id="au" type="date" name="au" required th:value="${to}">
             </div>
-            <button class="bouton bouton--secondaire sans-js" type="submit" th:text="#{admin.exports.show}">Afficher</button>
-        </form>
+            <a th:replace="~{admin/fragments :: nextWeek(false)}"></a>
+        </div>
+        <div class="exports__ligne">
+            <!-- exports.js remplace la liste déroulante par un champ de recherche ; sans JavaScript, elle suffit. -->
+            <div class="exports__referent">
+                <label for="referent" th:text="#{admin.exports.referent}">Référent de la période</label>
+                <select id="referent" name="referent"
+                        th:attr="data-placeholder=#{admin.exports.referent.placeholder},data-empty=#{admin.exports.referent.empty},data-clear=#{admin.exports.referent.clear}">
+                    <option value="" th:text="#{admin.exports.referent.none}">Aucun référent</option>
+                    <option th:each="person : ${candidates}" th:value="${person.id}" th:text="${person.name}"
+                            th:attr="data-details=${person.pseudo + ' · ' + person.phone}"
+                            th:selected="${person.id.toString() == referentId}">Anne Martin</option>
+                </select>
+            </div>
+            <div th:replace="~{admin/fragments :: emails(false)}"></div>
+        </div>
+        <button class="bouton bouton--secondaire sans-js" type="submit" th:text="#{admin.exports.show}">Afficher</button>
+    </form>
+
+    <div class="exports__barre">
+        <fieldset id="affichage" class="bascule">
+            <legend class="hors-ecran" th:text="#{admin.exports.display}">Affichage</legend>
+            <label th:each="option : ${displays}">
+                <input type="radio" name="affichage" form="periode" autocomplete="off" th:value="${option.param()}"
+                       th:checked="${option == display}">
+                <span th:text="#{${'admin.exports.display.' + option.name()}}">Calendrier</span>
+            </label>
+        </fieldset>
         <form th:replace="~{admin/fragments :: exportActions(false)}"></form>
     </div>
 
