@@ -10,6 +10,7 @@ import com.marcantoinemeunier.hiversolidaire.TestVolunteers;
 import com.marcantoinemeunier.hiversolidaire.TestcontainersConfiguration;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -334,6 +335,21 @@ class ExportTest {
         }
         // Rien n'est gardé d'une visite à l'autre.
         assertThat(browser.get("/admin/exports").getContentAsString()).doesNotContain("<section class=\"referent\"");
+    }
+
+    /** Sinon Cloudflare remplace les adresses par « [email protected] », jusque dans l'image PNG (SecurityConfig). */
+    @Test
+    void the_proxy_may_neither_rewrite_nor_store_the_pages_that_show_emails() throws Exception {
+        var browser = volunteers.coordinator().browser();
+        browser.get("/admin/exports");
+        var printable = browser.post("/admin/exports/impression", "du", "2027-01-04", "au", "2027-01-10");
+
+        for (var response : List.of(browser.get("/admin/exports"), browser.get("/admin/exports/tableau"), printable,
+                browser.get("/admin/benevoles"))) {
+            assertThat(response.getStatus()).isEqualTo(200);
+            assertThat(response.getHeaders("Cache-Control")).singleElement().asString()
+                    .contains("no-store").contains("no-transform");
+        }
     }
 
     private String printed(Browser browser, String display, String referent) throws Exception {
