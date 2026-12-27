@@ -2,12 +2,15 @@ package com.marcantoinemeunier.hiversolidaire.config;
 
 import com.marcantoinemeunier.hiversolidaire.auth.MagicLinkLogin;
 import com.marcantoinemeunier.hiversolidaire.auth.VolunteerPrincipal;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.util.Arrays;
 import org.springframework.boot.security.autoconfigure.actuate.web.servlet.EndpointRequest;
 import org.springframework.boot.security.autoconfigure.web.servlet.PathRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.Customizer;
@@ -41,6 +44,10 @@ public class SecurityConfig {
             + "frame-ancestors 'none'; form-action 'self'; base-uri 'self'; object-src 'none'";
 
     private static final RequestMatcher LOGIN_FORM = PathPatternRequestMatcher.withDefaults().matcher("/connexion");
+
+    private static final RequestMatcher BACK_OFFICE = new OrRequestMatcher(
+            PathPatternRequestMatcher.withDefaults().matcher("/admin"),
+            PathPatternRequestMatcher.withDefaults().matcher("/admin/**"));
 
     private static final String PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=(), payment=(), "
             + "usb=(), accelerometer=(), gyroscope=(), magnetometer=(), interest-cohort=()";
@@ -110,6 +117,20 @@ public class SecurityConfig {
                 .build();
     }
 
+    /**
+     * Back-office : interdit à Cloudflare de réécrire les pages. Son masquage des adresses e-mail les remplace par
+     * « [email protected] », qu'un script rétablit au chargement de la page seulement : ni l'image PNG des exports ni les
+     * fragments htmx n'en profitent. La directive s'ajoute à celles déjà posées (pas de mise en cache).
+     */
+    private static void forbidTransformation(HttpServletRequest request, HttpServletResponse response) {
+        var current = response.getHeader(HttpHeaders.CACHE_CONTROL);
+        if (current == null) {
+            response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store, no-transform");
+        } else if (!current.contains("no-transform")) {
+            response.setHeader(HttpHeaders.CACHE_CONTROL, current + ", no-transform");
+        }
+    }
+
     private HttpSecurity baseline(HttpSecurity http) throws Exception {
         return http
                 .csrf(Customizer.withDefaults())
@@ -120,6 +141,8 @@ public class SecurityConfig {
                                 new StaticHeadersWriter("Content-Security-Policy", LOGIN_CONTENT_SECURITY_POLICY)))
                         .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(new NegatedRequestMatcher(LOGIN_FORM),
                                 new StaticHeadersWriter("Content-Security-Policy", CONTENT_SECURITY_POLICY)))
+                        .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(BACK_OFFICE,
+                                SecurityConfig::forbidTransformation))
                         .contentTypeOptions(Customizer.withDefaults())
                         .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
                         .permissionsPolicyHeader(permissions -> permissions.policy(PERMISSIONS_POLICY))
