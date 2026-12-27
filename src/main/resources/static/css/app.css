@@ -244,7 +244,7 @@ a:hover {
     letter-spacing: 0.02em;
 }
 
-/* Menu « burger » : <details> sans JavaScript ; le panneau s'ouvre sous le bouton, aligné à droite. */
+/* Menu « burger » : <details>, utilisable sans JavaScript ; le panneau s'ouvre sous le bouton, aligné à droite. */
 .menu {
     position: relative;
 }

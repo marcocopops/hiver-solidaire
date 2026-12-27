@@ -15,7 +15,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * Menu « burger » de l'en-tête (lot 4) : un {@code <details>} sans JavaScript, les mêmes entrées dans le même ordre
+ * Menu « burger » de l'en-tête (lot 4) : un {@code <details>} utilisable sans JavaScript, les mêmes entrées dans le même ordre
  * sur toutes les pages, selon le visiteur, le bénévole ou le coordinateur ; l'entrée de la page en cours porte
  * {@code aria-current="page"}. Les pages coordinateur ont un en-tête prune avec la mention « Accès coordinateur ».
  */
@@ -92,6 +92,19 @@ class NavigationMenuTest {
         assertThat(menu).contains("<summary class=\"menu__bouton\">").contains("Menu")
                 .contains("<nav class=\"menu__liste\" aria-label=\"Menu principal\">");
         assertThat(menu).doesNotContain("<script");
+    }
+
+    /** menu.js replie le menu quand on clique à côté ; servi à tous, connectés ou non. */
+    @Test
+    void every_page_loads_the_script_that_closes_the_menu() throws Exception {
+        var visitor = new Browser(mockMvc);
+        var coordinator = volunteers.coordinator().browser();
+
+        for (var html : List.of(visitor.get("/").getContentAsString(), visitor.get("/connexion").getContentAsString(),
+                coordinator.get("/mon-compte").getContentAsString(), coordinator.get("/admin").getContentAsString())) {
+            assertThat(html).containsOnlyOnce("<script src=\"/js/menu.js\" defer");
+        }
+        assertThat(visitor.get("/js/menu.js").getStatus()).isEqualTo(200);
     }
 
     @Test

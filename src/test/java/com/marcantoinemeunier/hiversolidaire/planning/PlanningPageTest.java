@@ -298,7 +298,7 @@ class PlanningPageTest {
 
         assertThat(count(body, DAY_CARD)).isEqualTo(77);
         assertThat(body).contains("<a href=\"/planning\" aria-current=\"page\">Toutes</a>")
-                .doesNotContain("<script").doesNotContain("alert(1)");
+                .doesNotContainPattern("<script(?! src=\"/js/)").doesNotContain("alert(1)");
     }
 
     @Test
@@ -329,7 +329,7 @@ class PlanningPageTest {
     @Test
     void page_has_no_inline_script_or_style() throws Exception {
         assertThat(page())
-                .doesNotContain("<script")
+                .doesNotContainPattern("<script(?! src=\"/js/)")
                 .doesNotContain("<style")
                 .doesNotContain("style=");
     }
