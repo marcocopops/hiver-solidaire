@@ -9,10 +9,11 @@ import com.marcantoinemeunier.hiversolidaire.planning.persistence.RegistrationCo
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Planning d'une période avec les coordonnées des inscrits, prêt à afficher sur la page des exports et sur la page
@@ -36,6 +37,12 @@ record PlanningSheet(List<DaySheet> days, List<Calendar> calendars) {
         static Person of(VolunteerContact contact) {
             return new Person(contact.id(), contact.firstName() + " " + contact.lastName(), contact.pseudo(),
                     displayPhone(contact.phone()), contact.email());
+        }
+
+        /** Ce que montre le champ de recherche à côté du nom, et où il cherche aussi (back-office.js). */
+        public String details() {
+            return Stream.of(pseudo, phone, email).filter(value -> value != null && !value.isEmpty())
+                    .collect(Collectors.joining(" · "));
         }
 
         /** Avant l'arobase : le calendrier autorise un retour à la ligne à cet endroit. */
@@ -101,21 +108,9 @@ record PlanningSheet(List<DaySheet> days, List<Calendar> calendars) {
         return List.copyOf(byId.values());
     }
 
-    private List<String> addresses() {
-        return people().stream().map(Person::email).filter(Objects::nonNull).distinct().sorted().toList();
-    }
-
-    /** Adresses à coller dans un e-mail : séparées par un point-virgule. */
-    public String emails() {
-        return String.join("; ", addresses());
-    }
-
-    public int emailCount() {
-        return addresses().size();
-    }
-
-    public long withoutEmailCount() {
-        return people().stream().filter(person -> person.email() == null).count();
+    /** Adresses des bénévoles de la période. */
+    public EmailList emails() {
+        return EmailList.of(people().stream().map(Person::email).toList());
     }
 
     /** Numéro français enregistré en E.164 : « 06 39 98 00 01 » ; tout autre numéro tel quel. */

@@ -29,7 +29,7 @@
                             th:attr="data-placeholder=#{admin.exports.referent.placeholder},data-empty=#{admin.exports.referent.empty},data-clear=#{admin.exports.referent.clear}">
                         <option value="" th:text="#{admin.exports.referent.none}">Aucun référent</option>
                         <option th:each="person : ${candidates}" th:value="${person.id}" th:text="${person.name}"
-                                th:attr="data-details=${person.pseudo + ' · ' + person.phone}"
+                                th:attr="data-details=${person.details()}"
                                 th:selected="${person.id.toString() == referentId}">Anne Martin</option>
                     </select>
                 </div>

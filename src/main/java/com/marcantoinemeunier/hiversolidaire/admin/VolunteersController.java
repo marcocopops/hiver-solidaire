@@ -10,6 +10,7 @@ import com.marcantoinemeunier.hiversolidaire.planning.CoordinatorPlanning;
 import jakarta.validation.Valid;
 import java.security.Principal;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -21,8 +22,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /**
- * Bénévoles (cahier des charges §6) : liste avec recherche, nouveaux bénévoles signalés, fiche avec ses inscriptions,
- * correction du nom, du prénom et du pseudo, suppression sur demande (ADR-0008).
+ * Bénévoles (cahier des charges §6) : adresses e-mail de tous, liste avec recherche, nouveaux bénévoles signalés, fiche
+ * avec ses inscriptions, correction du nom, du prénom et du pseudo, suppression sur demande (ADR-0008).
  */
 @Controller
 class VolunteersController {
@@ -44,7 +45,13 @@ class VolunteersController {
     @GetMapping("/admin/benevoles")
     String list(@RequestParam(name = "q", required = false) String query, Model model) {
         model.addAttribute("q", query == null ? "" : query);
-        model.addAttribute("volunteers", volunteers.search(query));
+        var all = volunteers.search(null);
+        var found = query == null || query.isBlank() ? all : volunteers.search(query);
+        model.addAttribute("volunteers", found);
+        model.addAttribute("details", found.stream().collect(Collectors.toMap(VolunteerContact::id,
+                volunteer -> PlanningSheet.Person.of(volunteer).details())));
+        // Tous les bénévoles, même quand la liste est filtrée : de quoi leur écrire à tous.
+        model.addAttribute("emails", EmailList.of(all.stream().map(VolunteerContact::email).toList()));
         return "admin/benevoles";
     }
 

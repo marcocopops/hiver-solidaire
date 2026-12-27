@@ -200,8 +200,10 @@ class ExportTest {
                 var response = browser.get(path + c[0]);
 
                 assertThat(response.getStatus()).as(path + c[0]).isEqualTo(200);
-                assertThat(response.getContentAsString()).as(path + c[0]).contains(c[1])
-                        .doesNotContain(anne.email()).contains("disabled");
+                assertThat(response.getContentAsString()).as(path + c[0]).contains(c[1]).contains("disabled");
+                // Ni planning ni adresses de la période ; seul le choix du référent cherche parmi tous les e-mails.
+                assertThat(response.getContentAsString().replaceAll("(?s)<select id=\"referent\".*?</select>", ""))
+                        .as(path + c[0]).doesNotContain(anne.email());
             }
         }
         // Les champs gardent ce qui a été saisi.

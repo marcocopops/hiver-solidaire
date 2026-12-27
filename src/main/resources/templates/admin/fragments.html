@@ -187,17 +187,23 @@
    th:href="@{/admin/exports(du=${nextWeekFrom},au=${nextWeekTo},referent=${referentId},affichage=${display.param()})}"
    th:hx-swap-oob="${oob} ? 'true'" th:text="#{admin.exports.nextWeek}">Prochaine semaine</a>
 
-<!-- Adresses des bénévoles de la période, à coller dans un e-mail. Sans attribut name : jamais envoyé avec le formulaire. -->
-<div id="emails-periode" class="exports__emails" th:fragment="emails(oob)" th:hx-swap-oob="${oob} ? 'true'">
-    <label for="emails"><th:block th:text="#{admin.exports.emails}">E-mails de la période</th:block>
-        <span class="exports__compte" th:if="${sheet != null}"
-              th:text="#{admin.exports.emails.count(${sheet.emailCount()}, ${sheet.withoutEmailCount()})}">(12)</span></label>
+<!-- Champ d'adresses à coller dans un e-mail, copiées par back-office.js : exports et bénévoles. Sans attribut name :
+     jamais envoyé avec un formulaire. list : EmailList, null si la période des exports est refusée. -->
+<th:block th:fragment="emailField(label, list)">
+    <label for="emails"><th:block th:text="${label}">E-mails de la période</th:block>
+        <span class="exports__compte" th:if="${list != null}"
+              th:text="#{admin.exports.emails.count(${list.addresses.size()}, ${list.withoutEmail})}">(12)</span></label>
     <div class="exports__copie">
-        <input id="emails" type="text" readonly th:value="${sheet?.emails()}">
+        <input id="emails" type="text" readonly th:value="${list?.joined()}">
         <button id="copier-emails" class="bouton bouton--secondaire avec-js" type="button"
-                th:disabled="${sheet == null or sheet.emailCount() == 0}"
+                th:disabled="${list == null or list.addresses.isEmpty()}"
                 th:attr="data-copied=#{admin.exports.emails.copied}" th:text="#{admin.exports.emails.copy}">Copier</button>
     </div>
+</th:block>
+
+<!-- Adresses des bénévoles de la période des exports. -->
+<div id="emails-periode" class="exports__emails" th:fragment="emails(oob)" th:hx-swap-oob="${oob} ? 'true'">
+    <th:block th:replace="~{admin/fragments :: emailField(#{admin.exports.emails}, ${sheet?.emails()})}"></th:block>
 </div>
 
 <!-- Boutons d'export de la période affichée (champs cachés), désactivés si la période est refusée. Formulaire distinct
@@ -328,7 +334,7 @@
                     th:attr="data-placeholder=#{admin.exports.referent.placeholder},data-empty=#{admin.exports.referent.empty},data-clear=#{admin.planning.clear}">
                 <option value=""></option>
                 <option th:each="candidate : ${candidates}" th:value="${candidate.id}" th:text="${candidate.name}"
-                        th:attr="data-details=${candidate.pseudo + ' · ' + candidate.phone}"
+                        th:attr="data-details=${candidate.details()}"
                         th:selected="${candidate.id == volunteerId}">Anne Martin</option>
             </select>
             <p class="aide"><th:block th:text="#{admin.planning.unknown}">Si le bénévole n’est pas encore inscrit,</th:block>

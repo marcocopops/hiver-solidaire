@@ -1018,6 +1018,18 @@ a:hover {
 
 .formulaire--ligne > div {
     flex: 1 1 12rem;
+    min-width: 0;
+}
+
+.formulaire--ligne > div > label {
+    display: block;
+    margin-bottom: var(--esp-1);
+}
+
+/* Le bouton s'aligne sur le bas du champ, pas sur le libellé. */
+.formulaire--ligne > .bouton {
+    align-self: flex-end;
+    min-height: 3rem;
 }
 
 /* Page des exports : plus large que le reste du back-office, pour les 7 colonnes du calendrier. */
@@ -1099,7 +1111,12 @@ a:hover {
     text-overflow: ellipsis;
 }
 
-/* Référent : champ de recherche posé par back-office.js sur la liste déroulante. */
+.formulaire .exports__copie .bouton {
+    flex: none;
+    width: auto;
+}
+
+/* Champ de recherche d'un bénévole (back-office.js) : exports, « Éditer le planning », bénévoles. */
 .recherche {
     position: relative;
 }
