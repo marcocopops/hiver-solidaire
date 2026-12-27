@@ -12,7 +12,9 @@ import com.marcantoinemeunier.hiversolidaire.TestcontainersConfiguration;
 import com.marcantoinemeunier.hiversolidaire.planning.domain.ParisTime;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -86,6 +88,42 @@ class VolunteersAdminTest {
         assertThat(browser.get("/admin/benevoles?q=%25").getContentAsString())
                 .doesNotContain(anne.pseudo()).contains("Aucun bénévole.");
         assertThat(browser.get("/admin/benevoles?q=_").getContentAsString()).doesNotContain(anne.pseudo());
+    }
+
+    /** Valeur du champ des adresses e-mail. */
+    private static List<String> emails(String html) {
+        var field = Pattern.compile("<input id=\"emails\"[^>]* value=\"([^\"]*)\"").matcher(html);
+        assertThat(field.find()).isTrue();
+        return List.of(field.group(1).split("; "));
+    }
+
+    @Test
+    void the_emails_of_all_active_volunteers_are_listed_even_when_the_list_is_filtered() throws Exception {
+        var anne = volunteers.volunteer();
+        var bob = volunteers.volunteer();
+        var deleted = volunteers.volunteer();
+        var browser = volunteers.coordinator().browser();
+        browser.get("/admin/benevoles/" + deleted.id() + "/supprimer");
+        browser.post("/admin/benevoles/" + deleted.id() + "/supprimer");
+
+        var page = browser.get("/admin/benevoles").getContentAsString();
+        assertThat(page).contains("E-mails de tous les bénévoles").contains("id=\"copier-emails\"");
+        assertThat(emails(page)).contains(anne.email(), bob.email()).doesNotContain(deleted.email())
+                .doesNotHaveDuplicates().isSorted();
+        assertThat(emails(browser.get("/admin/benevoles?q=" + anne.pseudo()).getContentAsString()))
+                .contains(anne.email(), bob.email());
+    }
+
+    @Test
+    void the_search_field_gets_the_pseudo_phone_and_email_on_every_page() throws Exception {
+        var anne = volunteers.volunteer();
+        var browser = volunteers.coordinator().browser();
+        var details = "data-details=\"" + anne.pseudo() + " · 06 00 00 00 01 · " + anne.email() + "\"";
+
+        for (var path : List.of("/admin/benevoles", "/admin/exports",
+                "/admin/planning/inscrire?jour=" + LATER + "&poste=NIGHT")) {
+            assertThat(browser.get(path).getContentAsString()).as(path).contains(details);
+        }
     }
 
     @Test

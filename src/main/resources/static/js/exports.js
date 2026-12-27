@@ -3,35 +3,6 @@
 (function () {
     'use strict';
 
-    /** Copie des adresses ; le champ est remplacé à chaque changement de période, d'où l'écoute sur le document. */
-    function copyEmails(button) {
-        var field = document.getElementById('emails');
-        var initial = button.textContent;
-
-        function done() {
-            button.textContent = button.getAttribute('data-copied');
-            window.setTimeout(function () {
-                button.textContent = initial;
-            }, 2000);
-        }
-
-        function fallback() {
-            field.select();
-            if (document.execCommand('copy')) {
-                done();
-            }
-        }
-
-        if (button.textContent === button.getAttribute('data-copied')) {
-            return;
-        }
-        if (navigator.clipboard) {
-            navigator.clipboard.writeText(field.value).then(done, fallback);
-        } else {
-            fallback();
-        }
-    }
-
     /**
      * Texte libre : htmx l'enregistre quand on quitte le champ. Si l'on imprime juste après l'avoir modifié, il part
      * aussi avec la demande, pour que la page ne sorte jamais avec l'ancien texte. Inchangé, il n'est pas renvoyé : une
@@ -277,9 +248,6 @@
             if (event.target.id === 'telecharger-png') {
                 attachText(event.target.form);
                 downloadPng(event.target);
-            }
-            if (event.target.id === 'copier-emails') {
-                copyEmails(event.target);
             }
         });
     });

@@ -5,16 +5,26 @@
 <header th:replace="~{fragments :: entete(#{admin.volunteers.title}, true)}"></header>
 <main class="page page--large">
     <p th:replace="~{admin/fragments :: done}"></p>
-    <form class="formulaire formulaire--ligne" th:action="@{/admin/benevoles}" method="get" role="search">
+    <div class="formulaire formulaire--ligne">
+        <div class="exports__emails">
+            <th:block th:replace="~{admin/fragments :: emailField(#{admin.volunteers.emails}, ${emails})}"></th:block>
+        </div>
+    </div>
+    <!-- Avec JavaScript, benevoles.js propose les bénévoles pendant la saisie et filtre le tableau sur place ; sans, le
+         formulaire envoie la recherche au serveur. -->
+    <form id="recherche-benevoles" class="formulaire formulaire--ligne" autocomplete="off"
+          th:action="@{/admin/benevoles}" method="get" role="search">
         <div>
             <label for="q" th:text="#{admin.volunteers.search}">Rechercher</label>
-            <input id="q" type="search" name="q" maxlength="100" th:value="${q}">
+            <input id="q" type="search" name="q" maxlength="100" th:value="${q}"
+                   th:attr="data-empty=#{admin.exports.referent.empty},data-clear=#{admin.volunteers.searchClear}">
         </div>
         <button class="bouton" type="submit" th:text="#{admin.volunteers.searchSubmit}">Rechercher</button>
     </form>
     <p><a th:href="@{/admin/benevoles/nouveau}" th:text="#{admin.volunteers.add}">Ajouter un nouveau bénévole</a></p>
-    <p th:if="${volunteers.isEmpty()}" th:text="#{admin.volunteers.none}">Aucun bénévole.</p>
-    <div class="tableau-defilant" th:unless="${volunteers.isEmpty()}">
+    <div id="liste-benevoles">
+    <p id="aucun-benevole" role="status" th:hidden="${!volunteers.isEmpty()}" th:text="#{admin.volunteers.none}">Aucun bénévole.</p>
+    <div id="tableau-benevoles" class="tableau-defilant" th:hidden="${volunteers.isEmpty()}">
         <table class="tableau">
             <thead>
             <tr>
@@ -25,7 +35,8 @@
             </tr>
             </thead>
             <tbody>
-            <tr th:each="volunteer : ${volunteers}">
+            <tr th:each="volunteer : ${volunteers}"
+                th:attr="data-nom=(${volunteer.lastName == null} ? #{admin.volunteers.noProfile} : ${volunteer.firstName + ' ' + volunteer.lastName}),data-details=${details[volunteer.id]}">
                 <td>
                     <a th:href="@{/admin/benevoles/{id}(id=${volunteer.id})}"
                        th:text="${volunteer.lastName == null} ? #{admin.volunteers.noProfile} : ${volunteer.lastName} + ' ' + ${volunteer.firstName}">
@@ -39,7 +50,10 @@
             </tbody>
         </table>
     </div>
+    </div>
 </main>
 <footer th:replace="~{fragments :: pied}"></footer>
+<script th:src="@{/js/back-office.js}" defer></script>
+<script th:src="@{/js/benevoles.js}" defer></script>
 </body>
 </html>
