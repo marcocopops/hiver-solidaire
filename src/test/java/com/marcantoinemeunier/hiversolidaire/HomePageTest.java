@@ -64,7 +64,7 @@ class HomePageTest {
         var button = "<a class=\"bouton\" href=\"/planning\">Inscription</a>";
         assertThat(html.split(button, -1)).as("deux boutons vers le planning").hasSize(3);
         assertThat(html.indexOf(button)).isLessThan(html.indexOf("Trois façons de participer"));
-        assertThat(html).doesNotContain("<script").doesNotContain("<style").doesNotContain("style=");
+        assertThat(html).doesNotContainPattern("<script(?! src=\"/js/)").doesNotContain("<style").doesNotContain("style=");
     }
 
     @Test

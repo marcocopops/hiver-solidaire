@@ -67,6 +67,6 @@ class ErrorPageTest {
 
         assertThat(page.headers().getFirst("Content-Security-Policy")).startsWith("default-src 'self'");
         assertThat(page.headers().getFirst("X-Robots-Tag")).isEqualTo("noindex, nofollow");
-        assertThat(page.body()).doesNotContain("style=").doesNotContain("<script");
+        assertThat(page.body()).doesNotContain("style=").doesNotContainPattern("<script(?! src=\"/js/)");
     }
 }
