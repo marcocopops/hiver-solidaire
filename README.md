@@ -4,7 +4,7 @@ Application web de planning pour l'accueil hivernal de personnes sans abri. Une 
 
 > *EN — Volunteer scheduling app for a small association's winter homeless shelter: Spring Boot with server-side rendering, magic-link login, self-hosted on a homelab behind Cloudflare Tunnel, built end to end with Claude Code.*
 
-**Statut** : en construction. Ouverture des inscriptions prévue le 14 décembre 2026.
+**Statut** : inscriptions pour la saison 2027 ouvertes : https://hiver-solidaire.marcantoine-meunier.com/
 
 ## Ce que fait l'application
 
