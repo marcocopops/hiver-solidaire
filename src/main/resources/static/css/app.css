@@ -270,7 +270,9 @@ a:hover {
     position: relative;
 }
 
-.menu__bouton {
+/* Un visiteur a, à la place du menu, un lien « Me connecter » de même apparence que son bouton. */
+.menu__bouton,
+.entete__connexion {
     display: inline-flex;
     align-items: center;
     gap: var(--esp-2);
@@ -281,6 +283,7 @@ a:hover {
     color: var(--nuit-texte);
     font-size: 0.9375rem;
     list-style: none;
+    text-decoration: none;
     cursor: pointer;
 }
 
@@ -289,9 +292,11 @@ a:hover {
 }
 
 .menu__bouton:hover,
+.entete .entete__connexion:hover,
 .menu[open] > .menu__bouton {
     border-color: var(--nuit-texte);
     background: rgba(248, 250, 252, 0.12);
+    text-decoration: none;
 }
 
 .menu__liste {
