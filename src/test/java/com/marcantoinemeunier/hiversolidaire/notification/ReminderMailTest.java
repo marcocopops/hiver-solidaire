@@ -132,7 +132,7 @@ class ReminderMailTest {
                             // de désinscription (samedi 23 h 59) est passée.
                             .containsSubsequence("Petit-déjeuner du lun. 11 janv.", "Petit-déjeuner à 7 h.",
                                     "Si vous ne pouvez plus venir, prévenez les coordinateurs.",
-                                    "Dîner et nuit du lun. 11 janv.",
+                                    "Dîner et nuit du lun. 11 janv.", "Arrivée à 19 h 30",
                                     "Pour vous désinscrire, jusqu’au dim. 10 janv. à 23 h 59 :",
                                     "http://localhost:8080/mes-inscriptions/annuler?soiree=2027-01-11&choix=NIGHT_AND_DINNER")
                             .doesNotContain("soiree=2027-01-10");
