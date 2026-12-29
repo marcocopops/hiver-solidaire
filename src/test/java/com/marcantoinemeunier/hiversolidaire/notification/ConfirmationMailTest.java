@@ -131,7 +131,7 @@ class ConfirmationMailTest {
             assertThat(mail.text())
                     .contains("Votre inscription pour Hiver Solidaire est enregistrée :")
                     .contains("Dîner et nuit du mar. 12 janv. : Passer la nuit et partager le dîner")
-                    .contains("Du dîner (19 h) au petit-déjeuner du lendemain")
+                    .contains("Arrivée à 19 h 30, du dîner au petit-déjeuner du lendemain, auxquels vous participez.")
                     .contains("Pour vous désinscrire, jusqu’au lun. 11 janv. à 23 h 59 :")
                     .contains("http://localhost:8080/mes-inscriptions/annuler?soiree=2027-01-12&choix=NIGHT_AND_DINNER")
                     .contains("http://localhost:8080/mes-inscriptions")

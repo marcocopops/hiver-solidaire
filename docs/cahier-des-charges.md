@@ -70,7 +70,7 @@ Une saison est définie par sa première et sa dernière soirée (dates du soir 
 | Plat principal (repas pour 8) | 1 | Livré pour 19 h |
 | Accompagnements : soupe, pain, fromage, dessert | 1 | Livrés pour 19 h |
 | Présence au dîner | 2 | 19 h → 21 h-21 h 30 |
-| Nuit | 1 minimum, 2 maximum | Du dîner au petit-déjeuner, auxquels le bénévole participe |
+| Nuit | 1 minimum, 2 maximum | Arrivée à 19 h 30, du dîner au petit-déjeuner, auxquels le bénévole participe |
 | Petit-déjeuner | 1 | Le lendemain : 7 h en semaine, 8 h le week-end |
 
 **Types d'inscription** (repris de 2025-2026) :
