@@ -1223,6 +1223,66 @@ a:hover {
     outline-offset: 2px;
 }
 
+/* Réglage à effet immédiat, séparé du formulaire au-dessus. */
+.reglage {
+    margin-top: var(--esp-8);
+    padding-top: var(--esp-6);
+    border-top: 1px solid var(--separateur);
+}
+
+/* Interrupteur : un bouton role="switch" qui envoie son formulaire, donc utilisable sans JavaScript. L'état se lit au
+   texte et à la position du curseur, pas à la couleur seule. */
+.interrupteur {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--esp-3);
+    min-height: var(--hauteur-bouton);
+    margin: var(--esp-2) 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--texte);
+    font: inherit;
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+}
+
+.interrupteur__piste {
+    display: flex;
+    flex: none;
+    align-items: center;
+    width: 3.25rem;
+    height: 1.875rem;
+    padding: 0 0.1875rem;
+    border: 1.5px solid var(--contour);
+    border-radius: var(--rayon-pilule);
+    background: var(--surface);
+}
+
+.interrupteur__piste::before {
+    width: 1.25rem;
+    height: 1.25rem;
+    border: 0.625rem solid var(--contour);
+    border-radius: 50%;
+    content: "";
+}
+
+.interrupteur[aria-checked="true"] .interrupteur__piste {
+    justify-content: flex-end;
+    border-color: var(--prune);
+    background: var(--prune);
+}
+
+.interrupteur[aria-checked="true"] .interrupteur__piste::before {
+    border-color: var(--surface);
+}
+
+.interrupteur__etat {
+    color: var(--texte-secondaire);
+    font-weight: 400;
+}
+
 /* Planning avec coordonnées (écran et page imprimable). */
 .telephone-lisible {
     font-variant-numeric: tabular-nums;

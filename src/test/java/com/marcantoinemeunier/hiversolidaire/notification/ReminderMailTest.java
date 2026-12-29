@@ -95,6 +95,7 @@ class ReminderMailTest {
     void clean() {
         mails.clear();
         jdbc.update("DELETE FROM mail_delivery");
+        reminders(true);
         clock.set(TestClockAndMailConfiguration.DURING_SEASON);
         for (var date : new LocalDate[] {SUNDAY, MONDAY, MONDAY.plusDays(1)}) {
             jdbc.update("DELETE FROM coordinator_alert WHERE evening_id = (SELECT id FROM evening WHERE evening_date = ?)",
@@ -102,6 +103,10 @@ class ReminderMailTest {
             jdbc.update("DELETE FROM registration WHERE evening_id = (SELECT id FROM evening WHERE evening_date = ?)",
                     date);
         }
+    }
+
+    private void reminders(boolean enabled) {
+        jdbc.update("UPDATE season SET reminders_enabled = ?", enabled);
     }
 
     private void at(int day, int hour, int minute) {
@@ -224,6 +229,57 @@ class ReminderMailTest {
         assertThat(remindersTo(gone.email())).isEmpty();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM mail_delivery WHERE kind = 'REMINDER'", Integer.class))
                 .isZero();
+    }
+
+    @Test
+    void no_reminder_is_created_while_they_are_disabled_but_other_mails_still_leave() throws Exception {
+        // Inscription du jour : sa confirmation est encore dans son délai de 48 h.
+        at(10, 17, 0);
+        var coordinator = volunteers.coordinator();
+        var anne = volunteers.volunteer();
+        TestVolunteers.register(anne.browser(), MONDAY, "NIGHT_AND_DINNER");
+        reminders(false);
+
+        at(10, 18, 0);
+        at(10, 20, 0);
+
+        assertThat(remindersTo(anne.email())).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM mail_delivery WHERE kind = 'REMINDER'", Integer.class))
+                .isZero();
+        assertThat(mails.sentTo(anne.email())).extracting(OutgoingMail::subject)
+                .containsExactly("Vos inscriptions — Hiver Solidaire");
+        assertThat(mails.sentTo(coordinator.email())).extracting(OutgoingMail::subject)
+                .anyMatch(subject -> subject.startsWith("Récap du planning"));
+    }
+
+    @Test
+    void reminders_enabled_again_in_the_evening_leave_until_ten_pm() throws Exception {
+        var anne = volunteers.volunteer();
+        TestVolunteers.register(anne.browser(), MONDAY, "NIGHT_AND_DINNER");
+        reminders(false);
+        at(10, 18, 0);
+
+        reminders(true);
+        at(10, 19, 0);
+
+        assertThat(remindersTo(anne.email())).hasSize(1);
+    }
+
+    @Test
+    void a_reminder_waiting_for_a_retry_does_not_leave_once_they_are_disabled() throws Exception {
+        var anne = volunteers.volunteer();
+        TestVolunteers.register(anne.browser(), MONDAY, "NIGHT_AND_DINNER");
+        // La confirmation, plus ancienne que 48 h, est abandonnée d'abord : seul le rappel échoue.
+        at(10, 17, 0);
+        mails.failNext(1);
+        at(10, 18, 0);
+
+        reminders(false);
+        at(10, 18, 5);
+
+        assertThat(remindersTo(anne.email())).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT abandon_reason FROM mail_delivery WHERE kind = 'REMINDER'",
+                String.class)).isEqualTo("REMINDERS_OFF");
     }
 
     private static void cancel(Browser browser, LocalDate eveningDate, String choice) throws Exception {

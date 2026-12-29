@@ -11,6 +11,23 @@
         <th:block th:replace="~{admin/fragments :: seasonFields}"></th:block>
         <button class="bouton" type="submit" th:text="#{admin.season.submit}">Enregistrer la saison</button>
     </form>
+
+    <!-- Rappels : un formulaire à part, effet immédiat. Le bouton porte l'état demandé, pas une bascule. -->
+    <section class="reglage" id="rappels" aria-labelledby="rappels-titre">
+        <h2 id="rappels-titre" th:text="#{admin.reminders.title}">Rappels aux bénévoles</h2>
+        <p class="bandeau" role="status" th:if="${remindersDone != null}" th:text="#{${remindersDone}}">Fait.</p>
+        <form th:action="@{/admin/saison/rappels}" method="post">
+            <input type="hidden" name="actifs" th:value="${!remindersEnabled}">
+            <button class="interrupteur" type="submit" role="switch" aria-describedby="rappels-aide"
+                    th:attr="aria-checked=${remindersEnabled ? 'true' : 'false'}">
+                <span class="interrupteur__piste" aria-hidden="true"></span>
+                <span th:text="#{admin.reminders.label}">Envoyer un rappel la veille à 18 h</span>
+                <span class="interrupteur__etat" aria-hidden="true"
+                      th:text="${remindersEnabled} ? #{admin.reminders.on} : #{admin.reminders.off}">Activé</span>
+            </button>
+        </form>
+        <p class="aide" id="rappels-aide" th:text="#{admin.reminders.hint}">Effet immédiat.</p>
+    </section>
 </main>
 <footer th:replace="~{fragments :: pied}"></footer>
 </body>

@@ -14,10 +14,11 @@ import java.util.UUID;
  * @param coordinatorsContact contact des coordinateurs saisi pour la saison (téléphone ou adresse e-mail), ou
  *     {@code null}
  * @param organizer organisateur affiché sur la page d'accueil (paroisse, association), ou {@code null}
+ * @param remindersEnabled rappels de la veille envoyés aux bénévoles
  */
 public record SeasonSettings(UUID id, LocalDate firstEvening, LocalDate lastEvening,
         LocalDateTime registrationsOpenAt, boolean sample, List<NeedSetting> needs, String coordinatorsContact,
-        String organizer) {
+        String organizer, boolean remindersEnabled) {
 
     public record NeedSetting(Post post, int minimum, int maximum) {
     }

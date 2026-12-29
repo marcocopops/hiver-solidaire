@@ -228,6 +228,57 @@ class SeasonAdminTest {
         assertThat(audits(coordinator.id(), "SEASON_UPDATED")).isEqualTo(1);
     }
 
+    private boolean remindersEnabled() {
+        return jdbc.queryForObject("SELECT reminders_enabled FROM season", Boolean.class);
+    }
+
+    @Test
+    void reminders_are_switched_off_and_on_apart_from_the_season_settings() throws Exception {
+        var coordinator = volunteers.coordinator();
+        var browser = coordinator.browser();
+        create(browser);
+        assertThat(remindersEnabled()).isTrue();
+        assertThat(browser.get("/admin/saison").getContentAsString())
+                .containsSubsequence("Enregistrer la saison", "Rappels aux bénévoles", "aria-checked=\"true\"");
+
+        var off = browser.post("/admin/saison/rappels", "actifs", "false");
+
+        assertThat(off.getRedirectedUrl()).isEqualTo("/admin/saison#rappels");
+        assertThat(remindersEnabled()).isFalse();
+        assertThat(browser.get("/admin/saison").getContentAsString()).contains("aria-checked=\"false\"")
+                .doesNotContain("aria-checked=\"true\"");
+        // Renvoyer le même état (double clic, deux coordinateurs) ne le bascule pas et n'écrit rien au journal.
+        browser.post("/admin/saison/rappels", "actifs", "false");
+        assertThat(remindersEnabled()).isFalse();
+        assertThat(audits(coordinator.id(), "REMINDERS_DISABLED")).isEqualTo(1);
+
+        // Enregistrer la saison ne touche pas aux rappels.
+        browser.post("/admin/saison", form(FIRST, LAST));
+        assertThat(remindersEnabled()).isFalse();
+        // Formulaire refusé : la page réaffichée montre toujours le vrai état.
+        assertThat(browser.post("/admin/saison", form(LAST, FIRST)).getContentAsString())
+                .contains("aria-checked=\"false\"");
+
+        browser.post("/admin/saison/rappels", "actifs", "true");
+        assertThat(remindersEnabled()).isTrue();
+        assertThat(audits(coordinator.id(), "REMINDERS_ENABLED")).isEqualTo(1);
+        assertThat(audits(coordinator.id(), "SEASON_UPDATED")).isEqualTo(1);
+    }
+
+    @Test
+    void reminders_are_not_changed_without_a_valid_state_nor_on_the_sample_season() throws Exception {
+        var browser = volunteers.coordinator().browser();
+        browser.get("/admin/saison/nouvelle");
+        assertThat(browser.post("/admin/saison/rappels", "actifs", "false").getStatus()).isEqualTo(404);
+        assertThat(remindersEnabled()).isTrue();
+
+        create(browser);
+        browser.get("/admin/saison");
+        assertThat(browser.post("/admin/saison/rappels").getStatus()).isEqualTo(400);
+        assertThat(browser.post("/admin/saison/rappels", "actifs", "peut-être").getStatus()).isEqualTo(400);
+        assertThat(remindersEnabled()).isTrue();
+    }
+
     @Test
     void an_invalid_season_is_refused_without_any_change() throws Exception {
         var coordinator = volunteers.coordinator();

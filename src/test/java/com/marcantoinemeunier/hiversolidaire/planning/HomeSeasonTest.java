@@ -28,6 +28,6 @@ class HomeSeasonTest {
 
     private static SeasonSettings settings(LocalDate firstEvening, LocalDate lastEvening) {
         return new SeasonSettings(UUID.randomUUID(), firstEvening, lastEvening, LocalDateTime.of(2026, 12, 14, 9, 0),
-                false, List.of(), null, null);
+                false, List.of(), null, null, true);
     }
 }

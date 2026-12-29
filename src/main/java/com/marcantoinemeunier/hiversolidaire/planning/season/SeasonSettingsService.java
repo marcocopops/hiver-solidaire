@@ -98,6 +98,17 @@ public class SeasonSettingsService {
                 """, text, seasonId, text) > 0;
     }
 
+    /**
+     * Active ou coupe les rappels de la veille aux bénévoles, à tout moment et sans toucher aux autres réglages.
+     *
+     * @return faux s'ils étaient déjà dans cet état
+     */
+    @Transactional
+    public boolean updateReminders(UUID seasonId, boolean enabled) {
+        return jdbc.update("UPDATE season SET reminders_enabled = ? WHERE id = ? AND reminders_enabled <> ?", enabled,
+                seasonId, enabled) > 0;
+    }
+
     /** Nombre d'inscriptions actives d'une saison. */
     @Transactional(readOnly = true)
     public int activeRegistrations(UUID seasonId) {
@@ -119,13 +130,14 @@ public class SeasonSettingsService {
                 (row, index) -> new NeedSetting(Post.valueOf(row.getString("post")), row.getInt("minimum"),
                         row.getInt("maximum")), id);
         return jdbc.query("""
-                SELECT id, first_evening, last_evening, registrations_open_at, sample, coordinators_contact, organizer
+                SELECT id, first_evening, last_evening, registrations_open_at, sample, coordinators_contact, organizer,
+                    reminders_enabled
                 FROM season WHERE id = ?
                 """, (row, index) -> new SeasonSettings(row.getObject("id", UUID.class),
                 row.getObject("first_evening", LocalDate.class), row.getObject("last_evening", LocalDate.class),
                 LocalDateTime.ofInstant(row.getTimestamp("registrations_open_at").toInstant(), ParisTime.ZONE),
                 row.getBoolean("sample"), needs, row.getString("coordinators_contact"),
-                row.getString("organizer")), id).stream().findFirst();
+                row.getString("organizer"), row.getBoolean("reminders_enabled")), id).stream().findFirst();
     }
 
     /**

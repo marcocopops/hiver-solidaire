@@ -73,6 +73,15 @@ class CoordinatorActions {
         }
     }
 
+    /** Rappels de la veille aux bénévoles, activés ou coupés ; redemander le même état n'écrit rien. */
+    @Transactional
+    void updateReminders(UUID coordinatorId, UUID seasonId, boolean enabled) {
+        if (seasons.updateReminders(seasonId, enabled)) {
+            audit.record(coordinatorId, enabled ? Action.REMINDERS_ENABLED : Action.REMINDERS_DISABLED,
+                    Target.season(seasonId));
+        }
+    }
+
     /** Réglages de la saison et régénération de ses soirées (refus si une soirée supprimée a des inscriptions). */
     @Transactional
     void updateSeason(UUID coordinatorId, UUID seasonId, SeasonForm form, String contact) {

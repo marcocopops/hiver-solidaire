@@ -4,6 +4,7 @@ import com.marcantoinemeunier.hiversolidaire.config.CoordinatorsContact;
 import com.marcantoinemeunier.hiversolidaire.planning.DayLabelFormatter;
 import com.marcantoinemeunier.hiversolidaire.planning.domain.Day;
 import com.marcantoinemeunier.hiversolidaire.planning.season.SeasonForm;
+import com.marcantoinemeunier.hiversolidaire.planning.season.SeasonSettings;
 import com.marcantoinemeunier.hiversolidaire.planning.season.SeasonSettingsService;
 import com.marcantoinemeunier.hiversolidaire.planning.season.SeasonSettingsService.EveningsWithRegistrationsException;
 import com.marcantoinemeunier.hiversolidaire.planning.season.SeasonSettingsService.SampleSeasonInUseException;
@@ -18,6 +19,7 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /**
@@ -45,7 +47,7 @@ class SeasonController {
         if (!model.containsAttribute("seasonForm")) {
             model.addAttribute("seasonForm", SeasonForm.of(current.get()));
         }
-        return page(model, "admin/saison");
+        return settingsPage(model, current.get());
     }
 
     @PostMapping("/admin/saison")
@@ -55,17 +57,28 @@ class SeasonController {
                 .orElseThrow(AdminSupport.NotFoundException::new);
         var contact = contact(form, binding);
         if (binding.hasErrors()) {
-            return page(model, "admin/saison");
+            return settingsPage(model, current);
         }
         try {
             actions.updateSeason(AdminSupport.coordinatorId(principal), current.id(), form, contact.orElse(null));
         } catch (EveningsWithRegistrationsException e) {
             model.addAttribute("blockingDates", e.dates().stream().map(DayLabelFormatter::inline)
                     .collect(Collectors.joining(", ")));
-            return page(model, "admin/saison");
+            return settingsPage(model, current);
         }
         redirect.addFlashAttribute("done", "admin.done.seasonUpdated");
         return "redirect:/admin/saison";
+    }
+
+    /** Rappels de la veille, à part des réglages : l'état demandé est explicite, un double envoi ne le bascule pas. */
+    @PostMapping("/admin/saison/rappels")
+    String reminders(@RequestParam("actifs") boolean enabled, Principal principal, RedirectAttributes redirect) {
+        var current = seasons.current().filter(season -> !season.sample())
+                .orElseThrow(AdminSupport.NotFoundException::new);
+        actions.updateReminders(AdminSupport.coordinatorId(principal), current.id(), enabled);
+        redirect.addFlashAttribute("remindersDone",
+                enabled ? "admin.reminders.done.enabled" : "admin.reminders.done.disabled");
+        return "redirect:/admin/saison#rappels";
     }
 
     @GetMapping("/admin/saison/nouvelle")
@@ -90,6 +103,11 @@ class SeasonController {
         }
         redirect.addFlashAttribute("done", "admin.done.seasonCreated");
         return "redirect:/admin/saison";
+    }
+
+    private String settingsPage(Model model, SeasonSettings season) {
+        model.addAttribute("remindersEnabled", season.remindersEnabled());
+        return page(model, "admin/saison");
     }
 
     private String creationPage(Model model) {

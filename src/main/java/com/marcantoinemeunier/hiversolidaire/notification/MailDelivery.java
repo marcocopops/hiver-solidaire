@@ -39,7 +39,9 @@ record MailDelivery(UUID id, Kind kind, UUID volunteerId, UUID alertId, LocalDat
         /** Trop d'échecs d'envoi. */
         FAILED,
         /** Tous les destinataires sont dans un domaine réservé aux tests ({@link RecipientGuard}). */
-        RESERVED_DOMAIN
+        RESERVED_DOMAIN,
+        /** Rappel qui attendait un nouvel essai quand un coordinateur a coupé les rappels. */
+        REMINDERS_OFF
     }
 
     /** Valeurs de la contrainte {@code mail_delivery_change_kind}. */

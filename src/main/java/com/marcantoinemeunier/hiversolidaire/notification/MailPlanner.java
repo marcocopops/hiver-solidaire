@@ -59,9 +59,13 @@ class MailPlanner {
 
     /**
      * Un rappel par bénévole qui a une inscription montrée sur la carte {@code day}. Une inscription enregistrée après
-     * 18 h n'en reçoit pas : sa confirmation part de toute façon.
+     * 18 h n'en reçoit pas : sa confirmation part de toute façon. Aucun rappel si les coordinateurs les ont coupés ;
+     * réactivés avant 22 h, ils sont rattrapés comme après un arrêt de l'appli.
      */
     private void planReminders(LocalDate day, Instant registeredBefore, Instant notAfter, Instant now) {
+        if (!commons.remindersEnabled()) {
+            return;
+        }
         var created = 0;
         for (var volunteerId : deliveries.volunteersToRemind(day, registeredBefore)) {
             if (deliveries.createReminder(volunteerId, day, now, notAfter)) {
