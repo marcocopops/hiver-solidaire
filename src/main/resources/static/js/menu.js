@@ -4,7 +4,7 @@
     'use strict';
 
     // « pointerup » et non « click » : Safari sur iPhone n'envoie pas de clic pour un appui sur une zone inerte. Un
-    // défilement au doigt n'en déclenche pas : le menu, qui peut dépasser d'un petit écran, reste ouvert.
+    // défilement au doigt n'en déclenche pas : le menu, qui suit l'écran avec la barre de l'en-tête, reste ouvert.
     document.addEventListener('pointerup', function (event) {
         var menu = document.querySelector('.menu[open]');
         if (menu && !menu.contains(event.target)) {

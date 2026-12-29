@@ -94,6 +94,24 @@ class NavigationMenuTest {
         assertThat(menu).doesNotContain("<script");
     }
 
+    /** La barre (nom et menu) reste à l'écran au défilement ; le titre et la mention, dans un bloc à part, défilent. */
+    @Test
+    void the_bar_that_stays_on_screen_holds_the_menu_but_not_the_title() throws Exception {
+        var coordinator = volunteers.coordinator().browser();
+        for (var path : List.of("/planning", "/mon-compte", "/admin", "/admin/planning")) {
+            var header = header(coordinator.get(path).getContentAsString());
+            var title = header.indexOf("<div class=\"entete__titre\">");
+            assertThat(title).as(path + " : bloc titre").isPositive();
+            assertThat(header.substring(0, title)).as(path + " : barre").contains("class=\"entete__barre\"")
+                    .contains("Hiver Solidaire").contains("<details class=\"menu\">")
+                    .doesNotContain("<h1").doesNotContain("Accès coordinateur");
+            assertThat(header.substring(title)).as(path + " : titre").containsOnlyOnce("<h1>");
+            if (path.startsWith("/admin")) {
+                assertThat(header.substring(title)).as(path + " : mention").contains("Accès coordinateur");
+            }
+        }
+    }
+
     /** menu.js replie le menu quand on clique à côté ; servi à tous, connectés ou non. */
     @Test
     void every_page_loads_the_script_that_closes_the_menu() throws Exception {
