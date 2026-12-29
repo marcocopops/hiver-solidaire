@@ -14,18 +14,16 @@
 </head>
 <body>
 <!-- En-tête de chaque page : nom de l'appli (vers l'accueil), menu, titre de la page. Sur les pages du back-office,
-     en-tête prune et mention « Accès coordinateur ». withAccount = false sur les pages de connexion, où « Me connecter »
-     ramènerait au début. -->
+     en-tête prune et mention « Accès coordinateur ». La barre (nom et menu) reste à l'écran au défilement ; le bloc titre
+     passe dessous en s'estompant (app.css, sans JavaScript). withAccount = false sur les pages de connexion, où « Me
+     connecter » ramènerait au début. -->
 <header class="entete" th:classappend="${adminPage} ? 'entete--coordinateur'" th:fragment="entete(title, withAccount)">
-    <div class="entete__contenu">
-        <div class="entete__barre">
-            <div class="entete__identite">
-                <a class="entete__marque" th:href="@{/}">
-                    <svg class="icone" aria-hidden="true" focusable="false"><use th:href="@{/images/icones.svg#lune}"></use></svg>
-                    <span th:text="#{app.name}">Hiver Solidaire</span>
-                </a>
-                <p class="entete__mention" th:if="${adminPage}" th:text="#{header.coordinatorAccess}">Accès coordinateur</p>
-            </div>
+    <div class="entete__barre">
+        <div class="entete__contenu entete__contenu--barre">
+            <a class="entete__marque" th:href="@{/}">
+                <svg class="icone" aria-hidden="true" focusable="false"><use th:href="@{/images/icones.svg#lune}"></use></svg>
+                <span th:text="#{app.name}">Hiver Solidaire</span>
+            </a>
             <!-- Menu utilisable sans JavaScript : <details> s'ouvre au clavier et annonce son état ouvert ou fermé ; menu.js
                  le replie quand on clique à côté. Mêmes entrées pour tous, dans le même ordre ; celles du coordinateur en prune, juste avant la déconnexion (POST). -->
             <details class="menu">
@@ -72,7 +70,12 @@
                 </nav>
             </details>
         </div>
-        <h1 th:text="${title}">Titre de la page</h1>
+    </div>
+    <div class="entete__titre">
+        <div class="entete__contenu">
+            <p class="entete__mention" th:if="${adminPage}" th:text="#{header.coordinatorAccess}">Accès coordinateur</p>
+            <h1 th:text="${title}">Titre de la page</h1>
+        </div>
     </div>
 </header>
 

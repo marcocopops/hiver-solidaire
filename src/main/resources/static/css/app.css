@@ -104,6 +104,10 @@
     /* Largeur de la colonne de contenu ; l'en-tête et la page la partagent pour rester alignés au pixel près. */
     --largeur-contenu: var(--largeur-max);
     --marge-laterale: var(--esp-4);
+    /* Barre de l'en-tête : marge au-dessus du bouton « Menu » en haut de page, puis au-dessus et au-dessous une fois
+       la barre réduite par le défilement. */
+    --entete-haut: var(--esp-5);
+    --entete-reduit: var(--esp-1);
     --icone: 1.25rem;
 
     --police: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -114,6 +118,11 @@
 *::before,
 *::after {
     box-sizing: border-box;
+}
+
+/* Un champ atteint au clavier ou une ancre s'arrête sous la barre de l'en-tête, pas derrière. */
+html {
+    scroll-padding-top: calc(var(--cible-tactile) + 2 * var(--entete-reduit) + var(--esp-3));
 }
 
 body {
@@ -188,21 +197,38 @@ a:hover {
 /* Même marge latérale que .page, et même largeur utile : le contenu de l'en-tête commence au même pixel que celui
    de la page, sur mobile comme sur ordinateur. */
 .entete {
-    padding: var(--esp-5) var(--marge-laterale) var(--esp-6);
-    border-radius: 0 0 var(--rayon-entete) var(--rayon-entete);
-    background: var(--nuit);
+    --entete-fond: var(--nuit);
+    /* Sans boîte propre : la barre colle au haut de l'écran sur toute la page, pas seulement sur l'en-tête. */
+    display: contents;
     color: var(--nuit-texte);
 }
 
+/* La barre reste à l'écran. « top » négatif : sa marge du haut défile, il ne reste que la hauteur du bouton et
+   2 x --entete-reduit. Sa hauteur ne change jamais : ni saut ni clignotement au défilement. */
+.entete__barre {
+    position: sticky;
+    top: calc(var(--entete-reduit) - var(--entete-haut));
+    z-index: 20;
+    padding: var(--entete-haut) var(--marge-laterale) var(--entete-reduit);
+    border-radius: 0 0 var(--rayon-carte) var(--rayon-carte);
+    background: var(--entete-fond);
+    box-shadow: var(--ombre);
+}
+
+/* Le titre défile et passe sous la barre. Il remonte derrière elle pour remplir ses coins arrondis. */
+.entete__titre {
+    margin-top: calc(-1 * var(--rayon-carte));
+    padding: calc(var(--rayon-carte) + var(--esp-3)) var(--marge-laterale) var(--esp-6);
+    border-radius: 0 0 var(--rayon-entete) var(--rayon-entete);
+    background: var(--entete-fond);
+}
+
 .entete__contenu {
-    display: flex;
-    flex-direction: column;
-    gap: var(--esp-4);
     max-width: calc(var(--largeur-contenu) - 2 * var(--marge-laterale));
     margin: 0 auto;
 }
 
-.entete__barre {
+.entete__contenu--barre {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -225,19 +251,14 @@ a:hover {
     color: var(--lune);
 }
 
-.entete__identite {
-    display: flex;
-    flex-direction: column;
-}
-
 /* Pages du back-office : en-tête prune et mention « Accès coordinateur », pages plus larges. */
 .entete--coordinateur {
+    --entete-fond: var(--prune);
     --largeur-contenu: var(--largeur-large);
-    background: var(--prune);
 }
 
 .entete__mention {
-    margin: 0;
+    margin: 0 0 var(--esp-1);
     color: var(--prune-mention);
     font-size: 0.875rem;
     font-weight: 700;
@@ -278,6 +299,10 @@ a:hover {
     top: calc(100% + var(--esp-2));
     right: 0;
     z-index: 10;
+    /* Le panneau suit l'écran avec la barre : plus haut que l'écran, il défile lui-même. */
+    max-height: calc(100dvh - var(--entete-haut) - var(--cible-tactile) - 2 * var(--esp-2));
+    overflow-y: auto;
+    overscroll-behavior: contain;
     min-width: 15rem;
     padding: var(--esp-2);
     border-radius: var(--rayon-carte);
@@ -928,9 +953,31 @@ a:hover {
     }
 }
 
+/* Le titre s'estompe au début du défilement, presque effacé quand la barre l'atteint, et réapparaît en remontant.
+   Navigateur sans animation liée au défilement, ou moins d'animations demandées : il passe sous la barre sans fondu.
+   Écran seulement : une page imprimée après défilement garde son titre. */
+@supports (animation-timeline: scroll()) {
+    @media screen and (prefers-reduced-motion: no-preference) {
+        .entete__titre > .entete__contenu {
+            animation: titre-estompe linear both;
+            animation-timeline: scroll(root);
+            animation-range: 0 2.5rem;
+        }
+    }
+}
+
+@keyframes titre-estompe {
+    to {
+        opacity: 0;
+    }
+}
+
 @media (min-width: 48rem) {
-    .entete {
-        padding-top: var(--esp-6);
+    :root {
+        --entete-haut: var(--esp-6);
+    }
+
+    .entete__titre {
         padding-bottom: var(--esp-8);
     }
 
@@ -1730,9 +1777,13 @@ html:not(.js) .avec-js {
 
     /* Le titre reste imprimé, sans le bandeau bleu nuit (encre). */
     .entete {
-        background: none;
         color: inherit;
+    }
+
+    .entete__titre {
+        margin: 0;
         padding: 0;
+        background: none;
     }
 
     .calendrier-cadre,
