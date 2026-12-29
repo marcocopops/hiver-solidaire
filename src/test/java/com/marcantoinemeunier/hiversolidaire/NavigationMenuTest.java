@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -16,8 +17,9 @@ import org.springframework.test.web.servlet.MockMvc;
 
 /**
  * Menu « burger » de l'en-tête (lot 4) : un {@code <details>} utilisable sans JavaScript, les mêmes entrées dans le même ordre
- * sur toutes les pages, selon le visiteur, le bénévole ou le coordinateur ; l'entrée de la page en cours porte
- * {@code aria-current="page"}. Les pages coordinateur ont un en-tête prune avec la mention « Accès coordinateur ».
+ * sur toutes les pages, selon le bénévole ou le coordinateur ; l'entrée de la page en cours porte
+ * {@code aria-current="page"}. Un visiteur n'a pas de menu : un lien « Me connecter » le remplace, sauf sur les pages de
+ * connexion. Les pages coordinateur ont un en-tête prune avec la mention « Accès coordinateur ».
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -87,7 +89,7 @@ class NavigationMenuTest {
 
     @Test
     void the_menu_is_a_details_element_with_a_labelled_navigation() throws Exception {
-        var menu = menu(new Browser(mockMvc).get("/planning").getContentAsString());
+        var menu = menu(volunteers.volunteer().browser().get("/planning").getContentAsString());
 
         assertThat(menu).contains("<summary class=\"menu__bouton\">").contains("Menu")
                 .contains("<nav class=\"menu__liste\" aria-label=\"Menu principal\">");
@@ -126,18 +128,41 @@ class NavigationMenuTest {
     }
 
     @Test
-    void a_visitor_sees_the_planning_and_the_sign_in() throws Exception {
-        var html = new Browser(mockMvc).get("/").getContentAsString();
+    void a_visitor_gets_a_sign_in_link_instead_of_the_menu() throws Exception {
+        var visitor = new Browser(mockMvc);
+        var links = Map.of(
+                "/", "/connexion?retour=accueil",
+                "/planning", "/connexion?retour=planning",
+                "/planning?filtre=a-completer", "/connexion?retour=planning-a-completer",
+                "/inscription?jour=2027-01-13", "/connexion?retour=planning",
+                "/donnees-personnelles", "/connexion?retour=donnees-personnelles",
+                "/compte-supprime", "/connexion");
 
-        assertThat(labels(html)).containsExactly("Planning", "Me connecter");
-        assertThat(menu(html)).contains("href=\"/planning\"").contains("href=\"/connexion?retour=accueil\"");
+        for (var link : links.entrySet()) {
+            var header = header(visitor.get(link.getKey()).getContentAsString());
+            assertThat(header).as(link.getKey())
+                    .containsOnlyOnce("<a class=\"entete__connexion\" href=\"" + link.getValue() + "\">Me connecter</a>")
+                    .doesNotContain("<details class=").doesNotContain("<nav").doesNotContain("menu__");
+        }
     }
 
     @Test
-    void the_sign_in_pages_leave_out_the_sign_in_entry() throws Exception {
-        var html = new Browser(mockMvc).get("/connexion").getContentAsString();
+    void a_signed_in_volunteer_keeps_the_menu_without_the_sign_in_link() throws Exception {
+        var volunteer = volunteers.volunteer().browser();
 
-        assertThat(labels(html)).containsExactly("Planning");
+        for (var path : List.of("/", "/planning", "/donnees-personnelles", "/mon-compte")) {
+            assertThat(header(volunteer.get(path).getContentAsString())).as(path)
+                    .containsOnlyOnce("<details class=\"menu\">").doesNotContain("entete__connexion")
+                    .doesNotContain("Me connecter");
+        }
+    }
+
+    @Test
+    void the_sign_in_pages_have_neither_the_menu_nor_the_sign_in_link() throws Exception {
+        var header = header(new Browser(mockMvc).get("/connexion").getContentAsString());
+
+        assertThat(header).contains("href=\"/\"").doesNotContain("<details class=").doesNotContain("entete__connexion")
+                .doesNotContain("href=\"/connexion");
     }
 
     @Test
@@ -165,11 +190,11 @@ class NavigationMenuTest {
 
     @Test
     void the_entry_of_the_current_page_is_marked() throws Exception {
-        var visitor = new Browser(mockMvc);
-        assertThat(current(visitor.get("/planning").getContentAsString())).containsExactly("Planning");
-        assertThat(current(visitor.get("/planning?filtre=a-completer").getContentAsString()))
+        var volunteer = volunteers.volunteer().browser();
+        assertThat(current(volunteer.get("/planning").getContentAsString())).containsExactly("Planning");
+        assertThat(current(volunteer.get("/planning?filtre=a-completer").getContentAsString()))
                 .containsExactly("Planning");
-        assertThat(current(visitor.get("/").getContentAsString())).isEmpty();
+        assertThat(current(volunteer.get("/").getContentAsString())).isEmpty();
 
         var coordinator = volunteers.coordinator().browser();
         assertThat(current(coordinator.get("/mes-inscriptions").getContentAsString()))

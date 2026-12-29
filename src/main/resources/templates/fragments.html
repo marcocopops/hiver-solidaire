@@ -13,10 +13,10 @@
     <script th:src="@{/js/menu.js}" defer></script>
 </head>
 <body>
-<!-- En-tête de chaque page : nom de l'appli (vers l'accueil), menu, titre de la page. Sur les pages du back-office,
-     en-tête prune et mention « Accès coordinateur ». La barre (nom et menu) reste à l'écran au défilement ; le bloc titre
-     passe dessous en s'estompant (app.css, sans JavaScript). withAccount = false sur les pages de connexion, où « Me
-     connecter » ramènerait au début. -->
+<!-- En-tête de chaque page : nom de l'appli (vers l'accueil), menu (« Me connecter » pour un visiteur), titre de la page.
+     Sur les pages du back-office, en-tête prune et mention « Accès coordinateur ». La barre (nom et menu) reste à l'écran
+     au défilement ; le bloc titre passe dessous en s'estompant (app.css, sans JavaScript). withAccount = false sur les
+     pages de connexion, où « Me connecter » ramènerait au début : un visiteur n'y a ni menu ni lien. -->
 <header class="entete" th:classappend="${adminPage} ? 'entete--coordinateur'" th:fragment="entete(title, withAccount)">
     <div class="entete__barre">
         <div class="entete__contenu entete__contenu--barre">
@@ -24,9 +24,12 @@
                 <svg class="icone" aria-hidden="true" focusable="false"><use th:href="@{/images/icones.svg#lune}"></use></svg>
                 <span th:text="#{app.name}">Hiver Solidaire</span>
             </a>
+            <a class="entete__connexion" th:if="${!signedIn and withAccount}"
+               th:href="${signInReturn != null} ? @{/connexion(retour=${signInReturn})} : @{/connexion}"
+               th:text="#{header.signIn}">Me connecter</a>
             <!-- Menu utilisable sans JavaScript : <details> s'ouvre au clavier et annonce son état ouvert ou fermé ; menu.js
                  le replie quand on clique à côté. Mêmes entrées pour tous, dans le même ordre ; celles du coordinateur en prune, juste avant la déconnexion (POST). -->
-            <details class="menu">
+            <details class="menu" th:if="${signedIn}">
                 <summary class="menu__bouton">
                     <svg class="icone" aria-hidden="true" focusable="false"><use th:href="@{/images/icones.svg#menu}"></use></svg>
                     <span th:text="#{menu.toggle}">Menu</span>
@@ -35,37 +38,32 @@
                     <ul>
                         <li><a class="menu__lien" th:href="@{/planning}" th:text="#{menu.planning}"
                                th:aria-current="${menuCurrent == 'PLANNING'} ? 'page'">Planning</a></li>
-                        <li th:if="${!signedIn and withAccount}"><a class="menu__lien"
-                               th:href="${signInReturn != null} ? @{/connexion(retour=${signInReturn})} : @{/connexion}"
-                               th:text="#{header.signIn}">Me connecter</a></li>
-                        <th:block th:if="${signedIn}">
-                            <li><a class="menu__lien" th:href="@{/mes-inscriptions}" th:text="#{common.myRegistrations}"
-                                   th:aria-current="${menuCurrent == 'MY_REGISTRATIONS'} ? 'page'">Mes inscriptions</a></li>
-                            <li><a class="menu__lien" th:href="@{/mon-compte}" th:text="#{common.myAccount}"
-                                   th:aria-current="${menuCurrent == 'MY_ACCOUNT'} ? 'page'">Mon compte</a></li>
-                            <th:block th:if="${signedInCoordinator}">
-                                <li class="menu__separe"><a class="menu__lien menu__lien--coordinateur" th:href="@{/admin}"
-                                       th:text="#{admin.nav.dashboard}"
-                                       th:aria-current="${menuCurrent == 'DASHBOARD'} ? 'page'">Tableau de bord</a></li>
-                                <li><a class="menu__lien menu__lien--coordinateur" th:href="@{/admin/planning}"
-                                       th:text="#{admin.nav.planning}"
-                                       th:aria-current="${menuCurrent == 'EDIT_PLANNING'} ? 'page'">Éditer le planning</a></li>
-                                <li><a class="menu__lien menu__lien--coordinateur" th:href="@{/admin/benevoles}"
-                                       th:text="#{admin.nav.volunteers}"
-                                       th:aria-current="${menuCurrent == 'VOLUNTEERS'} ? 'page'">Bénévoles</a></li>
-                                <li><a class="menu__lien menu__lien--coordinateur" th:href="@{/admin/saison}"
-                                       th:text="#{admin.nav.season}"
-                                       th:aria-current="${menuCurrent == 'SEASON'} ? 'page'">Saison</a></li>
-                                <li><a class="menu__lien menu__lien--coordinateur" th:href="@{/admin/exports}"
-                                       th:text="#{admin.nav.exports}"
-                                       th:aria-current="${menuCurrent == 'EXPORTS'} ? 'page'">Exports</a></li>
-                            </th:block>
-                            <li class="menu__separe">
-                                <form class="menu__deconnexion" th:action="@{/deconnexion}" method="post">
-                                    <button class="menu__lien" type="submit" th:text="#{menu.logout}">Se déconnecter</button>
-                                </form>
-                            </li>
+                        <li><a class="menu__lien" th:href="@{/mes-inscriptions}" th:text="#{common.myRegistrations}"
+                               th:aria-current="${menuCurrent == 'MY_REGISTRATIONS'} ? 'page'">Mes inscriptions</a></li>
+                        <li><a class="menu__lien" th:href="@{/mon-compte}" th:text="#{common.myAccount}"
+                               th:aria-current="${menuCurrent == 'MY_ACCOUNT'} ? 'page'">Mon compte</a></li>
+                        <th:block th:if="${signedInCoordinator}">
+                            <li class="menu__separe"><a class="menu__lien menu__lien--coordinateur" th:href="@{/admin}"
+                                   th:text="#{admin.nav.dashboard}"
+                                   th:aria-current="${menuCurrent == 'DASHBOARD'} ? 'page'">Tableau de bord</a></li>
+                            <li><a class="menu__lien menu__lien--coordinateur" th:href="@{/admin/planning}"
+                                   th:text="#{admin.nav.planning}"
+                                   th:aria-current="${menuCurrent == 'EDIT_PLANNING'} ? 'page'">Éditer le planning</a></li>
+                            <li><a class="menu__lien menu__lien--coordinateur" th:href="@{/admin/benevoles}"
+                                   th:text="#{admin.nav.volunteers}"
+                                   th:aria-current="${menuCurrent == 'VOLUNTEERS'} ? 'page'">Bénévoles</a></li>
+                            <li><a class="menu__lien menu__lien--coordinateur" th:href="@{/admin/saison}"
+                                   th:text="#{admin.nav.season}"
+                                   th:aria-current="${menuCurrent == 'SEASON'} ? 'page'">Saison</a></li>
+                            <li><a class="menu__lien menu__lien--coordinateur" th:href="@{/admin/exports}"
+                                   th:text="#{admin.nav.exports}"
+                                   th:aria-current="${menuCurrent == 'EXPORTS'} ? 'page'">Exports</a></li>
                         </th:block>
+                        <li class="menu__separe">
+                            <form class="menu__deconnexion" th:action="@{/deconnexion}" method="post">
+                                <button class="menu__lien" type="submit" th:text="#{menu.logout}">Se déconnecter</button>
+                            </form>
+                        </li>
                     </ul>
                 </nav>
             </details>

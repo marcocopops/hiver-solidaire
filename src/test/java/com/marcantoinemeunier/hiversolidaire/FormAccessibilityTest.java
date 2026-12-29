@@ -178,10 +178,10 @@ class FormAccessibilityTest {
             browser.get(sent.getRedirectedUrl()).getContentAsString(),
             browser.get("/login/ott?token=" + token).getContentAsString()}) {
             assertCommonHeader(html);
-            // On est déjà en train de se connecter : pas d'entrée « Me connecter » dans le menu de l'en-tête.
-            var menu = html.substring(html.indexOf("<details class=\"menu\">"), html.indexOf("</details>"));
-            assertThat(menu).contains("href=\"/planning\"").doesNotContain("Me connecter")
-                    .doesNotContain("href=\"/connexion\"");
+            // On est déjà en train de se connecter : ni lien « Me connecter » (le titre peut l'être), ni menu.
+            var header = html.substring(html.indexOf("<header"), html.indexOf("</header>"));
+            assertThat(header).doesNotContain("entete__connexion").doesNotContain("href=\"/connexion")
+                    .doesNotContain("<details class=");
         }
     }
 
