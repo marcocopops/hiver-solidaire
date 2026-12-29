@@ -17,7 +17,7 @@ Référence : article 30 du RGPD ; modèle de registre de la CNIL. Sources dans 
 ## 2. Finalités
 
 - Organiser l'accueil hivernal de personnes sans abri : planning public des soirées, inscriptions et désinscriptions des bénévoles, contact des bénévoles par les coordinateurs en cas d'imprévu.
-- Envoyer aux bénévoles le lien de connexion, la confirmation de leurs inscriptions et un rappel la veille ; envoyer aux coordinateurs les alertes et le récapitulatif quotidien.
+- Envoyer aux bénévoles le lien de connexion, la confirmation de leurs inscriptions et, si les coordinateurs l'ont activé, un rappel la veille ; envoyer aux coordinateurs les alertes et le récapitulatif quotidien.
 - Avec l'accord du bénévole : le recontacter la saison suivante.
 - Sécurité du service : protection contre les robots, journal des actions des coordinateurs.
 

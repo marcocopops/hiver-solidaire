@@ -36,6 +36,9 @@ class ReminderMail implements MailComposer {
 
     @Override
     public Composed compose(MailDelivery delivery, Instant now) {
+        if (!commons.remindersEnabled()) {
+            return new Skipped(AbandonReason.REMINDERS_OFF);
+        }
         var email = deliveries.activeEmail(delivery.volunteerId());
         if (email.isEmpty()) {
             return new Skipped(AbandonReason.NO_RECIPIENT);

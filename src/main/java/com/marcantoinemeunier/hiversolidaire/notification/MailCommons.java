@@ -31,6 +31,11 @@ class MailCommons {
         return seasons.current();
     }
 
+    /** Rappels de la veille activés pour la saison courante (réglage des coordinateurs). */
+    boolean remindersEnabled() {
+        return season().filter(SeasonSettings::remindersEnabled).isPresent();
+    }
+
     /** Contact des coordinateurs de la saison courante, vide s'il n'est pas renseigné (ou illisible). */
     Optional<CoordinatorsContact> coordinatorsContact() {
         return season().map(SeasonSettings::coordinatorsContact).flatMap(CoordinatorsContact::readable);
