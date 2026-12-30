@@ -72,9 +72,4 @@ final class ScriptRunner {
             throw new AssertionError(e);
         }
     }
-
-    /** {@code uid:gid} de l'utilisateur des tests, comme le passent les scripts à {@code docker compose run}. */
-    String user() {
-        return run(List.of("id", "-u")).output().strip() + ":" + run(List.of("id", "-g")).output().strip();
-    }
 }

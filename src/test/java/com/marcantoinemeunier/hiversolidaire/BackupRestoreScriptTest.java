@@ -2,25 +2,24 @@ package com.marcantoinemeunier.hiversolidaire;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.net.InetSocketAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
+import java.nio.file.attribute.FileTime;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.MethodOrderer.OrderAnnotation;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
@@ -36,13 +35,12 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
 /**
- * Sauvegarde et restauration (S6) : lance les vrais {@code deploy/backup.sh} et {@code deploy/restore.sh}, avec le
- * service restic de {@code deploy/compose.prod.yaml} (même image épinglée), sur une base de l'image PostgreSQL de la
- * production, migrée et remplie par {@code scripts/seed-dev.sql}.
+ * Sauvegarde et restauration (ADR-0018) : lance les vrais {@code deploy/backup.sh} et {@code deploy/restore.sh}, sur
+ * une base de l'image PostgreSQL de la production, migrée et remplie par {@code scripts/seed-dev.sql}.
  *
- * <p>Seuls changent : le dépôt restic (un répertoire local au lieu de R2), le conteneur de la base
- * ({@code HS_DB_CONTAINER}), le service de surveillance (un serveur HTTP local qui note les pings) et, pour la
- * restauration en production, un faux conteneur {@code app} (sans appli). Les étapes s'enchaînent dans l'ordre.
+ * <p>Seuls changent : le dossier des archives ({@code HS_BACKUP_DIR}), le conteneur de la base
+ * ({@code HS_DB_CONTAINER}) et, pour la restauration en production, un faux conteneur {@code app} (sans appli). Les
+ * étapes s'enchaînent dans l'ordre.
  */
 @TestInstance(Lifecycle.PER_CLASS)
 @TestMethodOrder(OrderAnnotation.class)
@@ -59,14 +57,12 @@ class BackupRestoreScriptTest {
     private PostgreSQLContainer postgres;
     private DriverManagerDataSource dataSource;
     private JdbcTemplate jdbc;
-    private HttpServer pingServer;
-    private final List<String> pings = new CopyOnWriteArrayList<>();
     private final ScriptRunner scripts = new ScriptRunner();
-    private String databaseImage;
+    private Path archives;
 
     @BeforeAll
     void start() throws IOException {
-        databaseImage = productionDatabaseImage();
+        var databaseImage = productionDatabaseImage();
         postgres = new PostgreSQLContainer(DockerImageName.parse(databaseImage).asCompatibleSubstituteFor("postgres"));
         postgres.start();
         dataSource = new DriverManagerDataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
@@ -76,26 +72,11 @@ class BackupRestoreScriptTest {
         new TransactionTemplate(new DataSourceTransactionManager(dataSource))
                 .executeWithoutResult(status -> jdbc.execute(seed));
 
-        pingServer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        pingServer.createContext("/", exchange -> {
-            pings.add(exchange.getRequestURI().getPath());
-            exchange.sendResponseHeaders(200, -1);
-            exchange.close();
-        });
-        pingServer.start();
-
-        var repository = Files.createDirectory(work.resolve("repository"));
-        var backupEnv = work.resolve("backup.env");
-        Files.writeString(backupEnv, "RESTIC_REPOSITORY=/repo\nRESTIC_PASSWORD=test-only-not-a-secret\n");
+        archives = work.resolve("backups");
         var override = work.resolve("compose.test.yaml");
         Files.writeString(override, """
-                # Test seulement : dépôt restic local, faux conteneur app (sans appli), réseau edge propre au test.
+                # Test seulement : faux conteneur app (sans appli), réseau edge propre au test.
                 services:
-                  restic:
-                    env_file: !override
-                      - path: %s
-                    volumes:
-                      - %s:/repo
                   app:
                     image: %s
                     entrypoint: ["sleep", "infinity"]
@@ -107,7 +88,7 @@ class BackupRestoreScriptTest {
                 networks:
                   edge:
                     external: false
-                """.formatted(backupEnv, repository, databaseImage));
+                """.formatted(databaseImage));
 
         scripts.put("COMPOSE_FILE", DEPLOY.resolve("compose.prod.yaml") + ":" + override);
         scripts.put("COMPOSE_PROJECT_NAME", "hs-backup-test-" + UUID.randomUUID().toString().substring(0, 8));
@@ -115,87 +96,77 @@ class BackupRestoreScriptTest {
         scripts.put("POSTGRES_USER", "unused");
         scripts.put("POSTGRES_PASSWORD", "unused");
         scripts.put("HS_DB_CONTAINER", postgres.getContainerId());
-        scripts.put("HS_BACKUP_CHECK", "always");
-        scripts.put("BACKUP_PING_URL",
-                "http://127.0.0.1:" + pingServer.getAddress().getPort() + "/ping/backup-uuid");
+        scripts.put("HS_BACKUP_DIR", archives.toString());
     }
 
     @AfterAll
     void stop() {
         try {
-            scripts.run(List.of("docker", "compose", "--profile", "backup", "down", "--volumes", "--remove-orphans"));
+            scripts.run(List.of("docker", "compose", "down", "--volumes", "--remove-orphans"));
         } finally {
-            if (pingServer != null) {
-                pingServer.stop(0);
-            }
             if (postgres != null) {
                 postgres.stop();
             }
         }
     }
 
-    @BeforeEach
-    void clearPings() {
-        pings.clear();
-    }
-
     @Test
     @Order(1)
-    void initialises_the_repository() {
-        var result = scripts.script("backup.sh", List.of("--init"), "");
+    void creates_a_private_archive_and_shows_how_to_copy_it() throws IOException {
+        var result = scripts.script("backup.sh", List.of(), "");
 
         assertThat(result.exitCode()).as(result.output()).isZero();
+        assertThat(files()).singleElement().asString()
+                .matches("hiver-solidaire-\\d{4}-\\d{2}-\\d{2}-\\d{6}\\.dump");
+        var archive = latestArchive();
+        assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(archive))).isEqualTo("rw-------");
+        assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(archives))).isEqualTo("rwx------");
+        assertThat(result.output()).contains("scp ").contains(archive.toString());
     }
 
     @Test
     @Order(2)
-    void backs_up_and_reports_success_to_the_monitor() {
-        var result = scripts.script("backup.sh", List.of(), "");
+    void a_failed_backup_leaves_no_file_and_deletes_nothing() throws IOException {
+        var old = oldArchive("hiver-solidaire-2026-01-01-050000.dump", 31);
+        var before = files();
 
-        assertThat(result.exitCode()).as(result.output()).isZero();
-        assertThat(pings).containsExactly("/ping/backup-uuid/start", "/ping/backup-uuid/0");
-        assertThat(snapshots()).hasSize(1);
-        assertThat(result.output()).contains("Vérification du dépôt").doesNotContain("ERREUR");
-        assertNoPlainDumpLeft();
+        var result = scripts.script("backup.sh", List.of(), "", Map.of("HS_DB_CONTAINER", "hs-no-such-container"));
+
+        assertThat(result.exitCode()).as(result.output()).isNotZero();
+        assertThat(result.output()).contains("ÉCHEC de la sauvegarde");
+        assertThat(files()).containsExactlyInAnyOrderElementsOf(before);
+        Files.delete(old);
     }
 
     @Test
     @Order(3)
-    void retention_groups_backups_under_one_host() {
-        for (int i = 0; i < 2; i++) {
-            var result = scripts.script("backup.sh", List.of(), "");
-            assertThat(result.exitCode()).as(result.output()).isZero();
-        }
+    void deletes_only_its_own_archives_after_thirty_days() throws IOException {
+        var expired = oldArchive("hiver-solidaire-2026-01-01-050000.dump", 31);
+        var recent = oldArchive("hiver-solidaire-2026-01-02-050000.dump", 29);
+        var other = oldArchive("notes.txt", 400);
 
-        // Trois sauvegardes le même jour : restic garde la dernière du jour et la plus ancienne (tranches pas encore
-        // remplies), pas celle du milieu. Le nom d'hôte ne change pas d'un conteneur à l'autre : sinon « forget » ne
-        // regrouperait rien et le dépôt grossirait sans fin.
-        var snapshots = snapshots();
-        assertThat(snapshots).hasSize(2)
-                .allSatisfy(snapshot -> assertThat(snapshot).contains("\"hostname\":\"hiver-solidaire\""));
+        var kept = scripts.script("backup.sh", List.of("--no-prune"), "");
+        assertThat(kept.exitCode()).as(kept.output()).isZero();
+        assertThat(expired).exists();
+
+        var result = scripts.script("backup.sh", List.of(), "");
+        assertThat(result.exitCode()).as(result.output()).isZero();
+        assertThat(expired).doesNotExist();
+        assertThat(recent).exists();
+        assertThat(other).exists();
+        Files.delete(recent);
+        Files.delete(other);
     }
 
     @Test
     @Order(4)
-    void a_backup_without_forget_keeps_every_snapshot() {
-        var result = scripts.script("backup.sh", List.of("--no-forget"), "");
-
-        assertThat(result.exitCode()).as(result.output()).isZero();
-        assertThat(result.output()).doesNotContain("Rétention");
-        assertThat(snapshots()).hasSize(3);
-        assertThat(scripts.script("backup.sh", List.of(), "").exitCode()).isZero();
-        assertThat(snapshots()).hasSize(2);
-    }
-
-    @Test
-    @Order(5)
-    void restores_the_latest_backup_into_a_throwaway_database_with_the_same_counts() {
+    void restores_the_latest_archive_into_a_throwaway_database_with_the_same_counts() {
         var expected = expectedCounts();
 
         var result = scripts.script("restore.sh", List.of(), "");
 
         assertThat(result.exitCode()).as(result.output()).isZero();
-        assertThat(result.output()).contains("Contrôle réussi");
+        assertThat(result.output()).contains("Contrôle réussi").contains(latestArchive().toString());
         var report = report(result.output());
         assertThat(report.keySet()).containsAll(expected.keySet());
         expected.forEach((key, value) -> {
@@ -204,61 +175,110 @@ class BackupRestoreScriptTest {
         });
         assertThat(Integer.parseInt(expected.get("registrations"))).isPositive();
         assertThat(throwawayContainers()).isEmpty();
-        assertNoPlainDumpLeft();
     }
 
     @Test
+    @Order(5)
+    void accepts_an_archive_copied_elsewhere_under_another_name() throws IOException {
+        var copy = Files.copy(latestArchive(), work.resolve("copie depuis le pc.dump"));
+
+        var result = scripts.script("restore.sh", List.of(copy.toString()), "");
+
+        assertThat(result.exitCode()).as(result.output()).isZero();
+        assertThat(result.output()).contains("Contrôle réussi").contains(copy.toString());
+    }
+
+    /** Chemins relatifs au dossier de l'appelant, pour les scripts comme pour l'archive. */
+    @Test
     @Order(6)
-    void a_failed_backup_is_reported_to_the_monitor_and_leaves_no_dump() {
-        var before = snapshots().size();
+    void works_from_another_directory_with_relative_paths() throws IOException {
+        Files.copy(latestArchive(), work.resolve("relative.dump"));
 
-        var result = scripts.script("backup.sh", List.of(), "", Map.of("HS_DB_CONTAINER", "hs-no-such-container"));
+        var backup = scripts.run(List.of("bash", "-c", "cd .. && deploy/backup.sh"));
+        var restore = scripts.run(List.of("bash", "-c",
+                "cd \"$0\" && \"$(realpath --relative-to=. \"$1\")\" relative.dump",
+                work.toString(), DEPLOY.resolve("restore.sh").toString()));
 
-        assertThat(result.exitCode()).as(result.output()).isNotZero();
-        assertThat(pings).hasSize(2).first().isEqualTo("/ping/backup-uuid/start");
-        assertThat(pings.get(1)).matches("/ping/backup-uuid/[1-9][0-9]*");
-        assertThat(result.output()).contains("ÉCHEC de la sauvegarde");
-        assertThat(snapshots()).hasSize(before);
-        assertNoPlainDumpLeft();
+        assertThat(backup.exitCode()).as(backup.output()).isZero();
+        assertThat(restore.exitCode()).as(restore.output()).isZero();
+        assertThat(restore.output()).contains(work.resolve("relative.dump").toString());
     }
 
     @Test
     @Order(7)
-    void an_unknown_backup_is_refused() {
-        var result = scripts.script("restore.sh", List.of("0123abcd"), "");
+    void an_unknown_or_damaged_archive_is_refused() throws IOException {
+        var damaged = Files.writeString(work.resolve("damaged.dump"), "pas une archive");
 
-        assertThat(result.exitCode()).as(result.output()).isNotZero();
+        var unknown = scripts.script("restore.sh", List.of("hiver-solidaire-absente.dump"), "");
+        var unreadable = scripts.script("restore.sh", List.of(damaged.toString()), "");
+
+        assertThat(unknown.exitCode()).as(unknown.output()).isNotZero();
+        assertThat(unknown.output()).contains("archive introuvable");
+        assertThat(unreadable.exitCode()).as(unreadable.output()).isNotZero();
+        assertThat(unreadable.output()).contains("archive illisible");
         assertThat(throwawayContainers()).isEmpty();
     }
 
     @Test
     @Order(8)
-    void production_restore_without_the_right_confirmation_changes_nothing() {
+    void production_restore_without_an_archive_or_the_right_confirmation_changes_nothing() {
+        var name = latestArchive().getFileName().toString();
+        var before = files();
         jdbc.execute("CREATE TABLE " + MARKER + " (id int)");
         try {
-            var result = scripts.script("restore.sh", List.of("--production"), "pas-la-bonne-base\n");
+            var noArchive = scripts.script("restore.sh", List.of("--production"), postgres.getDatabaseName() + "\n");
+            var wrongName = scripts.script("restore.sh", List.of("--production", name), "pas-la-bonne-base\n");
+
+            assertThat(noArchive.exitCode()).as(noArchive.output()).isNotZero();
+            assertThat(noArchive.output()).contains("préciser l'archive");
+            assertThat(wrongName.exitCode()).as(wrongName.output()).isNotZero();
+            assertThat(wrongName.output()).contains("confirmation incorrecte");
+            assertThat(markerExists()).isTrue();
+            assertThat(files()).containsExactlyInAnyOrderElementsOf(before);
+        } finally {
+            jdbc.execute("DROP TABLE " + MARKER);
+        }
+    }
+
+    /** Une copie interrompue garde un sommaire lisible : seule une vraie restauration la révèle. */
+    @Test
+    @Order(9)
+    void a_truncated_archive_is_refused_before_the_production_database_is_dropped() throws IOException {
+        var complete = Files.readAllBytes(latestArchive());
+        var truncated = Files.write(work.resolve("truncated.dump"), Arrays.copyOf(complete, complete.length - 100));
+        jdbc.execute("CREATE TABLE " + MARKER + " (id int)");
+        try {
+            var result = scripts.script("restore.sh", List.of("--production", truncated.toString()),
+                    postgres.getDatabaseName() + "\n");
 
             assertThat(result.exitCode()).as(result.output()).isNotZero();
-            assertThat(result.output()).contains("confirmation incorrecte");
+            assertThat(result.output()).contains("Restauration dans la base jetable").doesNotContain("ATTENTION");
             assertThat(markerExists()).isTrue();
+            assertThat(throwawayContainers()).isEmpty();
         } finally {
             jdbc.execute("DROP TABLE " + MARKER);
         }
     }
 
     @Test
-    @Order(9)
-    void production_restore_backs_up_first_then_replaces_the_database() {
+    @Order(10)
+    void production_restore_backs_up_first_then_replaces_the_database() throws IOException {
         var expected = expectedCounts();
+        // Une archive de plus de 30 jours : la sauvegarde préalable ne doit pas l'effacer avant qu'on la restaure.
+        var archive = latestArchive();
+        Files.setLastModifiedTime(archive, daysAgo(40));
         jdbc.execute("CREATE TABLE " + MARKER + " (id int)");
         jdbc.update("UPDATE registration SET cancelled_at = now() WHERE cancelled_at IS NULL");
 
-        var result = scripts.script("restore.sh", List.of("--production"), postgres.getDatabaseName() + "\n");
+        var result = scripts.script("restore.sh", List.of("--production", archive.getFileName().toString()),
+                postgres.getDatabaseName() + "\n");
 
         assertThat(result.exitCode()).as(result.output()).isZero();
-        assertThat(result.output()).containsPattern("Sauvegarde préalable : [0-9a-f]{8}")
+        assertThat(archive).exists();
+        assertThat(latestArchive()).isNotEqualTo(archive);
+        assertThat(result.output()).contains("Sauvegarde préalable : " + latestArchive())
                 .contains("Restauration terminée");
-        // La sauvegarde préalable n'a pas été celle qu'on restaure : l'état modifié a disparu.
+        // L'état modifié a disparu : c'est bien l'archive demandée qui a été restaurée, pas la sauvegarde préalable.
         assertThat(markerExists()).isFalse();
         assertThat(expectedCounts()).isEqualTo(expected);
         // Le faux conteneur app a été arrêté puis relancé, « healthy ».
@@ -309,30 +329,30 @@ class BackupRestoreScriptTest {
         return report;
     }
 
-    private List<String> snapshots() {
-        var result = scripts.run(List.of("docker", "compose", "--profile", "backup", "run", "--rm", "--no-deps", "-T",
-                "--user", scripts.user(), "restic", "snapshots", "--json"));
-        assertThat(result.exitCode()).as(result.output()).isZero();
-        var json = result.output().lines().filter(line -> line.startsWith("[")).findFirst().orElseThrow();
-        var snapshots = new ArrayList<String>();
-        var matcher = Pattern.compile("\\{\"time\".*?\"short_id\":\"[0-9a-f]+\"}").matcher(json);
-        while (matcher.find()) {
-            snapshots.add(matcher.group());
+    /** Tous les fichiers du dossier des archives, fichiers cachés (archive en cours d'écriture) compris. */
+    private List<String> files() {
+        try (var listing = Files.list(archives)) {
+            return listing.map(path -> path.getFileName().toString()).sorted().toList();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
         }
-        return snapshots;
+    }
+
+    private Path latestArchive() {
+        return archives.resolve(files().stream().filter(name -> name.endsWith(".dump")).toList().getLast());
+    }
+
+    private Path oldArchive(String name, int days) throws IOException {
+        var file = Files.writeString(archives.resolve(name), "factice");
+        return Files.setLastModifiedTime(file, daysAgo(days));
+    }
+
+    private static FileTime daysAgo(int days) {
+        return FileTime.from(Instant.now().minus(Duration.ofDays(days)));
     }
 
     private List<String> throwawayContainers() {
         var result = scripts.run(List.of("docker", "ps", "-aq", "--filter", "name=hiver-solidaire-restore-check"));
         return result.output().lines().filter(line -> !line.isBlank()).toList();
-    }
-
-    private static void assertNoPlainDumpLeft() {
-        try (Stream<Path> files = Files.list(Path.of("/dev/shm"))) {
-            assertThat(files.map(path -> path.getFileName().toString()))
-                    .noneMatch(name -> name.startsWith("hiver-solidaire-backup."));
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
     }
 }

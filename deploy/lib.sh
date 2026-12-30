@@ -2,14 +2,9 @@
 # Fonctions communes à backup.sh, restore.sh et update.sh. Sourcé par ces scripts, jamais exécuté seul.
 # Voir deploy/README.md (« Sauvegardes ») et docs/exploitation/runbook.md.
 
-# Constantes lues par les scripts qui sourcent ce fichier.
-# Nom d'hôte fixe des sauvegardes : restic regroupe les sauvegardes par hôte pour « forget » ; le nom aléatoire du
-# conteneur créerait un groupe par sauvegarde, et rien ne serait jamais oublié.
-# shellcheck disable=SC2034
-readonly BACKUP_HOST=hiver-solidaire
-# Chemin du dump dans le dépôt restic (monté en lecture seule dans le conteneur restic).
-# shellcheck disable=SC2034
-readonly DUMP_PATH=/dump/hiver-solidaire.dump
+# Dossier des archives de backup.sh, à côté des scripts. HS_BACKUP_DIR (chemin absolu) le remplace dans les tests.
+# shellcheck disable=SC2034,SC2154 # lu par backup.sh et restore.sh ; script_dir vient du script qui source ce fichier
+readonly BACKUP_DIR="${HS_BACKUP_DIR:-$script_dir/backups}"
 
 log() {
     printf '%s %s\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')" "$*"
@@ -65,16 +60,7 @@ db_psql() {
     db_pipe sh -c 'exec psql -X -q -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 "$@"' psql "$@"
 }
 
-# restic dans son conteneur (service « restic » de compose.prod.yaml, profil « backup »), sous l'utilisateur du
-# script. Les options de « docker compose run » (montages) viennent avant « -- », les arguments de restic après.
-# Aucune commande restic des scripts ne lit l'entrée standard : elle reste aux confirmations.
-restic_run() {
-    local run_options=()
-    while [[ $# -gt 0 && $1 != -- ]]; do
-        run_options+=("$1")
-        shift
-    done
-    [[ ${1:-} == -- ]] && shift
-    docker compose --profile backup run --rm --no-deps -T --quiet-pull --user "$(id -u):$(id -g)" \
-        "${run_options[@]}" restic "$@" </dev/null
+# Archive la plus récente du dossier des archives (la date est dans le nom), ou rien s'il n'y en a pas.
+latest_archive() {
+    find "$BACKUP_DIR" -maxdepth 1 -type f -name 'hiver-solidaire-*.dump' 2>/dev/null | LC_ALL=C sort | tail -n 1
 }

@@ -28,7 +28,7 @@ Le réseau `edge` est partagé avec d'autres applications. L'appli y est donc jo
 ```bash
 sudo mkdir -p /opt/hiver-solidaire && cd /opt/hiver-solidaire
 # Copier à cet endroit : .env.example et, depuis deploy/, compose.prod.yaml, lib.sh, update.sh, backup.sh,
-# restore.sh, restore-check.sql, backup.env.example (liste à jour : « Fichiers du serveur » plus bas)
+# restore.sh, restore-check.sql, logrotate.conf (liste à jour : « Fichiers du serveur » plus bas)
 cp .env.example .env && chmod 600 .env
 ```
 
@@ -86,7 +86,9 @@ crontab -e     # crontab de root
 # */10 * * * * /opt/hiver-solidaire/update.sh >> /var/log/hiver-solidaire/update.log 2>&1
 ```
 
-Alerte : sur healthchecks.io (voir « Sauvegardes »), un second check « Mise à jour », *Period* **10 minutes**, *Grace time* **30 minutes**, et son adresse dans `.env` : `UPDATE_PING_URL=https://hc-ping.com/<uuid>`. Le check passe en échec si la mise à jour échoue, si des fichiers divergent (code 3), ou si le cron ne tourne plus.
+Alerte : sur [healthchecks.io](https://healthchecks.io) (offre gratuite, compte à l'adresse du porteur du projet), un check « Mise à jour », *Period* **10 minutes**, *Grace time* **30 minutes**, et son adresse dans `.env` : `UPDATE_PING_URL=https://hc-ping.com/<uuid>`. Le check passe en échec si la mise à jour échoue, si des fichiers divergent (code 3), ou si le cron ne tourne plus. Cette adresse ne doit pas être publiée. Le script n'envoie que son code de sortie : aucun log, aucune donnée.
+
+**Mise à jour à la main** : sans la ligne de cron, lancer `./backup.sh`, copier l'archive sur le poste, puis `./update.sh`. Sans `APP_TAG` dans `.env`, il prend la dernière version de `main`.
 
 Écart signalé (`ÉCART : fichiers du serveur différents de la version en service`) :
 
@@ -137,7 +139,7 @@ L'empreinte protège aussi contre une image remplacée sur GHCR après validatio
    ```
 
    Relire, copier ce qui change, compléter `.env` si besoin, puis `rm -r /tmp/deploy-nouvelle-version`.
-4. Si la version contient une migration Flyway : `./backup.sh` juste avant.
+4. Si la version contient une migration Flyway : `./backup.sh` juste avant, et copier l'archive sur le poste.
 5. Noter l'`APP_TAG` actuel (retour arrière), puis le remplacer dans `.env` par `sha-<nouveau commit>@sha256:<empreinte>`, et `docker compose -f compose.prod.yaml up -d`.
 6. Vérifier : `docker compose -f compose.prod.yaml ps` (« healthy »), `/sante` à 200, le planning, une connexion. Consigner la version dans le runbook (« Versions déployées »).
 
@@ -146,7 +148,7 @@ L'empreinte protège aussi contre une image remplacée sur GHCR après validatio
 Remettre l'`APP_TAG` précédent dans `.env`, puis `docker compose -f compose.prod.yaml up -d`. Les migrations Flyway ne se défont pas :
 
 - une ancienne version démarre sur un schéma plus récent tant que la migration n'a fait qu'ajouter (Flyway ignore les migrations « futures ») ;
-- si la migration a supprimé ou renommé une colonne, l'ancienne version refuse de démarrer (`ddl-auto: validate`) : soit corriger en avant (nouvelle version), soit restaurer la sauvegarde faite avant le déploiement (`./restore.sh --production <identifiant>`), en perdant ce qui a été saisi depuis.
+- si la migration a supprimé ou renommé une colonne, l'ancienne version refuse de démarrer (`ddl-auto: validate`) : soit corriger en avant (nouvelle version), soit restaurer la sauvegarde faite avant le déploiement (`./restore.sh --production <archive>.dump`), en perdant ce qui a été saisi depuis.
 
 ## Fichiers du serveur
 
@@ -154,16 +156,15 @@ Dans `/opt/hiver-solidaire`, tous copiés depuis `deploy/` à la version en serv
 
 | Fichier | Rôle |
 |---|---|
-| `compose.prod.yaml` | services `app`, `db` et `restic` (profil `backup`) |
+| `compose.prod.yaml` | services `app` et `db` |
 | `lib.sh` | fonctions communes aux scripts |
 | `update.sh` | mise à jour en pull, signalement des écarts (cron toutes les 10 minutes) |
-| `backup.sh`, `restore.sh`, `restore-check.sql` | sauvegarde (cron à 5 h 15), restauration |
+| `backup.sh`, `restore.sh`, `restore-check.sql` | sauvegarde dans une archive (à la main), restauration |
 | `logrotate.conf` | copié aussi dans `/etc/logrotate.d/hiver-solidaire` |
-| `backup.env.example` | modèle de `backup.env` |
 | `.env` | secrets de l'appli et adresses de ping (chmod 600, jamais versionné) |
-| `backup.env` | secrets de restic et de R2 (chmod 600, jamais versionné) |
+| `backups/` | archives de `backup.sh` (chmod 700, données personnelles en clair, jamais versionnées) |
 
-`update.sh` compare les fichiers de la liste blanche de `.dockerignore` (ceux de l'image), pas `.env` ni `backup.env`.
+`update.sh` compare les fichiers de la liste blanche de `.dockerignore` (ceux de l'image), pas `.env` ni `backups/`.
 
 ## Connexion des bénévoles (depuis S3)
 
@@ -233,68 +234,40 @@ Chaque jour à 4 h 30 (heure de Paris), et au démarrage, l'appli applique les d
 
 Contrôle : `docker compose -f compose.prod.yaml logs app | grep "Data retention run"` donne, pour chaque exécution, des comptes seulement. Une seule instance de l'appli : la purge n'a pas de verrou distribué.
 
-## Sauvegardes (depuis S6)
+## Sauvegardes
 
-Chaque nuit, `backup.sh` sauvegarde la base, chiffrée par restic, dans un bucket Cloudflare R2 ([ADR-0016](../docs/adr/0016-sauvegardes-restic-vers-r2-dans-un-conteneur.md)) : 7 sauvegardes quotidiennes et 4 hebdomadaires, soit 30 jours au plus (durée annoncée par la notice), et une vérification du dépôt le dimanche. Le dump en clair n'existe qu'en mémoire (`/dev/shm`), le temps de l'envoi. restic tourne dans un conteneur (service `restic`, profil `backup`, de `compose.prod.yaml`) qui ne voit ni la base ni l'appli. Un échec, ou une nuit sans sauvegarde, déclenche une alerte de healthchecks.io.
+`backup.sh` crée une archive de la base sur le serveur ; on la copie ensuite sur le poste ([ADR-0018](../docs/adr/0018-archive-locale-copiee-a-la-main.md)). Rien n'est automatique : **si le serveur est perdu, on perd tout ce qui a été fait depuis la dernière archive copiée**. À lancer au moins avant chaque mise à jour.
 
-### 1. Bucket et clé R2 (chez Cloudflare)
+### 1. Sauvegarder
 
-1. R2 → *Create bucket* : nom `hiver-solidaire-sauvegardes`, *Location* → **Specify jurisdiction** → **European Union (EU)**. Aucun accès public, aucun domaine personnalisé.
-2. R2 → *Manage R2 API Tokens* → *Create API token* : permission **Object Read & Write**, *Specify bucket(s)* → le seul `hiver-solidaire-sauvegardes`, sans date d'expiration (ou une date notée dans le runbook). Noter l'*Access Key ID* et la *Secret Access Key* (affichée une seule fois). Repérer l'*Account ID* du compte.
-
-### 2. Secrets sur le serveur
+Avec l'utilisateur habituel du serveur (groupe `docker`, propriétaire de `/opt/hiver-solidaire`), pas en root : `scp` ne pourrait pas lire l'archive.
 
 ```bash
 cd /opt/hiver-solidaire
-cp backup.env.example backup.env && chmod 600 backup.env
-openssl rand -base64 32      # mot de passe restic
+./backup.sh      # crée backups/hiver-solidaire-<date>-<heure>.dump et affiche la commande scp
 ```
 
-Renseigner dans `backup.env` : `RESTIC_REPOSITORY` (avec l'Account ID et l'adresse `.eu.`), `RESTIC_PASSWORD`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`. Ce fichier n'est lu que par le conteneur restic et ne quitte jamais le serveur.
-
-**Le mot de passe restic doit aussi être gardé hors du serveur, dans un gestionnaire de mots de passe (avec l'Account ID, le nom du bucket et la clé R2). Sans lui, les sauvegardes sont illisibles : si le serveur est perdu, elles le sont aussi.**
-
-### 3. Alerte (healthchecks.io)
-
-1. Créer un compte sur [healthchecks.io](https://healthchecks.io) (offre gratuite), avec l'adresse du porteur du projet, et un projet « Hiver Solidaire ».
-2. *Add Check* : nom « Sauvegarde », *Schedule* **Cron** `15 5 * * *`, fuseau `Europe/Paris`, *Grace time* **1 heure**. Copier son adresse de ping.
-3. Dans `.env` : `BACKUP_PING_URL=https://hc-ping.com/<uuid>`. Cette adresse ne doit pas être publiée (n'importe qui pourrait signaler un faux succès).
-4. *Integrations* : l'e-mail est actif par défaut ; ajouter si possible une notification sur téléphone (application mobile ou autre intégration gratuite).
-
-Le script n'envoie que `start`, puis son code de sortie (0 : succès) : aucun log, aucune donnée.
-
-### 4. Initialisation et première sauvegarde
+Puis sur le poste, la commande affichée :
 
 ```bash
-cd /opt/hiver-solidaire
-chmod 700 backup.sh restore.sh
-./backup.sh --init        # crée le dépôt chiffré dans le bucket (une seule fois)
-./backup.sh               # première sauvegarde ; healthchecks.io passe au vert
-./restore.sh              # test de restauration (ci-dessous)
+mkdir -p -m 700 ~/sauvegardes-hs && scp -p '<utilisateur>@<serveur>:/opt/hiver-solidaire/backups/<archive>.dump' ~/sauvegardes-hs/
 ```
 
-### 5. Cron
+- **L'archive n'est pas chiffrée** : elle contient les noms, e-mails et téléphones des bénévoles. La garder sur un disque chiffré, jamais dans un dépôt Git ni un service de partage.
+- **30 jours au plus** (durée annoncée par la notice). Le script supprime ses archives plus anciennes du serveur à chaque sauvegarde réussie ; sur le poste, c'est à faire à la main : `find ~/sauvegardes-hs -name 'hiver-solidaire-*.dump' -mtime +29 -delete`.
+- **`.env` n'est pas dans l'archive** : garder ses valeurs dans un gestionnaire de mots de passe, elles sont nécessaires pour remonter un serveur.
+
+### 2. Restaurer
 
 ```bash
-mkdir -p /var/log/hiver-solidaire
-crontab -e     # crontab de root (les scripts utilisent Docker)
-# 15 5 * * * /opt/hiver-solidaire/backup.sh >> /var/log/hiver-solidaire/backup.log 2>&1
+./restore.sh                                # contrôle : archive la plus récente de backups/, dans une base jetable
+./restore.sh <archive>.dump                 # une archive précise (nom dans backups/, ou chemin)
+./restore.sh --production <archive>.dump    # remplace la base de production (runbook, « Restaurer la base »)
 ```
 
-5 h 15, heure du serveur (supposé à l'heure de Paris : `timedatectl`), après la purge de 4 h 30 : les sauvegardes ne contiennent déjà plus les données purgées. Rotation du log : `logrotate` (« Mise à jour automatique »).
+Le contrôle affiche, pour l'archive et la production, la dernière migration Flyway, les migrations en échec, et les nombres de saisons, soirées, bénévoles, inscriptions, lignes du journal d'audit et envois d'e-mails. Il échoue si l'archive est abîmée, si l'historique Flyway manque, si une migration est en échec ou s'il n'y a aucune soirée. Les écarts avec la production correspondent à l'activité depuis l'archive. Le mode production commence par ce même contrôle, avant d'effacer quoi que ce soit.
 
-### 6. Restaurer
-
-```bash
-./restore.sh                     # contrôle : dernière sauvegarde dans une base jetable, vérifiée puis effacée
-./restore.sh <identifiant>       # une sauvegarde précise
-docker compose -f compose.prod.yaml --profile backup run --rm --no-deps restic snapshots --host hiver-solidaire   # liste
-./restore.sh --production <identifiant>   # remplace la base de production (runbook, « Restaurer la base »)
-```
-
-Le contrôle affiche, pour la sauvegarde et la production, la dernière migration Flyway, les migrations en échec, et les nombres de saisons, soirées, bénévoles, inscriptions, lignes du journal d'audit et envois d'e-mails. Il échoue si l'historique Flyway manque, si une migration est en échec, s'il n'y a aucune soirée, ou si la dernière sauvegarde a plus de 26 h. Les écarts avec la production correspondent à l'activité depuis la nuit.
-
-**Avant la bêta du 30 novembre**, faire un vrai test de restauration sur le serveur, puis noter sa date dans le [runbook](../docs/exploitation/runbook.md) (« Tests de restauration »).
+Noter chaque test de restauration réel dans le [runbook](../docs/exploitation/runbook.md) (« Tests de restauration »).
 
 ## Contrôles utiles
 

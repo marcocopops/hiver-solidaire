@@ -113,9 +113,9 @@ class UpdateScriptTest {
     void the_image_carries_every_deployment_file() throws IOException {
         List<String> files;
         try (var listing = Files.list(ScriptRunner.DEPLOY)) {
-            // Hors documentation, fichiers cachés (état d'update.sh) et secrets du serveur (non versionnés).
+            // Hors documentation, fichiers cachés (état d'update.sh) et archives de backup.sh (non versionnées).
             files = listing.map(path -> path.getFileName().toString())
-                    .filter(name -> !name.equals("README.md") && !name.startsWith(".") && !name.equals("backup.env"))
+                    .filter(name -> !name.equals("README.md") && !name.startsWith(".") && !name.equals("backups"))
                     .toList();
         }
 

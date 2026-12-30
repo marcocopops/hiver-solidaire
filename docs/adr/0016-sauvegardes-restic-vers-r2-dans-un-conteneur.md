@@ -1,6 +1,6 @@
 # ADR-0016 — Sauvegardes restic vers R2, depuis un conteneur épinglé, surveillées par healthchecks.io
 
-- **Statut** : proposé
+- **Statut** : remplacé par [ADR-0018](0018-archive-locale-copiee-a-la-main.md)
 - **Date** : 2026-11-13
 
 ## Contexte

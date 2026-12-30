@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
-# Restauration d'une sauvegarde restic (cahier des charges §8, ADR-0016, runbook « Restaurer la base »).
+# Restauration d'une archive de backup.sh (ADR-0018, runbook « Restaurer la base »).
 #
-#   restore.sh [SAUVEGARDE]                 contrôle : restaure dans une base jetable, vérifie, efface (par défaut)
-#   restore.sh --production [SAUVEGARDE]    remplace la base de production, après confirmation et sauvegarde préalable
+#   restore.sh [ARCHIVE]                contrôle : restaure dans une base jetable, vérifie, efface (par défaut)
+#   restore.sh --production ARCHIVE     remplace la base de production, après confirmation et sauvegarde préalable
 #
-# SAUVEGARDE : identifiant restic (« restic snapshots », voir le runbook), « latest » par défaut.
+# ARCHIVE : chemin d'un fichier .dump, ou son seul nom s'il est dans backups/. Pour un contrôle, la plus récente de
+# backups/ par défaut ; en production, il faut la nommer.
 #
 # Le contrôle restaure dans un PostgreSQL jetable (même image que la production, sans réseau, données en mémoire,
-# supprimé à la fin) : la production n'est pas touchée. Le dump passe de restic à pg_restore par un tube, sans
-# jamais être écrit sur le disque.
+# supprimé à la fin) : la production n'est pas touchée. Le mode production commence par ce même contrôle : une archive
+# abîmée (copie interrompue) est refusée avant que la base soit effacée.
 set -euo pipefail
 umask 077
 
+caller_dir=$PWD
 script_dir=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
 cd "$script_dir"
 # shellcheck source=deploy/lib.sh
@@ -19,16 +21,14 @@ cd "$script_dir"
 export COMPOSE_FILE="${COMPOSE_FILE:-compose.prod.yaml}"
 
 readonly CHECK_SQL="$script_dir/restore-check.sql"
-# Au-delà, la dernière sauvegarde est trop vieille : la sauvegarde de la nuit n'a pas tourné.
-readonly MAX_LATEST_AGE_HOURS=26
 
 production=false
 if [[ ${1:-} == --production ]]; then
     production=true
     shift
 fi
-[[ $# -le 1 && ${1:-} != -* ]] || die "usage : restore.sh [--production] [SAUVEGARDE]"
-requested=${1:-latest}
+[[ $# -le 1 && ${1:-} != -* ]] || die "usage : restore.sh [ARCHIVE] | restore.sh --production ARCHIVE"
+requested=${1:-}
 
 scratch=""
 app_stopped=false
@@ -41,7 +41,7 @@ finish() {
     fi
     if ((status != 0)) && $database_dropped; then
         log "ÉCHEC après l'effacement de la base de production : l'appli reste ARRÊTÉE."
-        log "Relancer la restauration (runbook « Restaurer la base ») avec une autre sauvegarde, par exemple ${pre_backup:-la précédente}."
+        log "Relancer la restauration (runbook « Restaurer la base ») avec une autre archive, par exemple ${pre_backup:-la précédente}."
     elif ((status != 0)) && $app_stopped; then
         log "ÉCHEC : la base n'a pas été effacée, redémarrage de l'appli."
         docker compose up -d app || true
@@ -51,16 +51,29 @@ finish() {
 trap finish EXIT
 trap 'exit 130' INT TERM
 
+# Archive demandée : chemin relatif au dossier de l'appelant, sinon nom d'une archive de backups/.
+if [[ -z $requested ]]; then
+    ! $production || die "préciser l'archive à restaurer en production (ls ${BACKUP_DIR})"
+    archive=$(latest_archive)
+    [[ -n $archive ]] || die "aucune archive dans ${BACKUP_DIR} : lancer backup.sh"
+elif [[ $requested == /* ]]; then
+    archive=$requested
+elif [[ -f $caller_dir/$requested ]]; then
+    archive=$caller_dir/$requested
+else
+    archive=$BACKUP_DIR/$requested
+fi
+[[ -f $archive && -r $archive ]] || die "archive introuvable ou illisible par cet utilisateur : ${archive}"
+
 DB_CONTAINER=$(db_container)
 
-# Sauvegarde demandée, résolue en identifiant fixe : la sauvegarde préalable du mode production deviendrait sinon
-# « latest ».
-snapshot_json=$(restic_run -- snapshots --json --host "$BACKUP_HOST" "$requested")
-snapshot=$(grep -o '"short_id":"[^"]*"' <<<"$snapshot_json" | head -n 1 | cut -d'"' -f4)
-snapshot_time=$(grep -o '"time":"[^"]*"' <<<"$snapshot_json" | head -n 1 | cut -d'"' -f4)
-[[ -n $snapshot ]] || die "sauvegarde introuvable : ${requested}"
-age_hours=$((($(date +%s) - $(date -d "$snapshot_time" +%s)) / 3600))
-log "Sauvegarde ${snapshot} du ${snapshot_time} (il y a ${age_hours} h)"
+# La date vient de l'archive elle-même : celle du fichier change quand on le copie.
+contents=$(db_pipe pg_restore --list <"$archive") || die "archive illisible par pg_restore : ${archive}"
+created=$(sed -n 's/^; *Archive created at //p' <<<"$contents")
+[[ -n $created ]] || die "date de création absente de l'archive : ${archive}"
+created_seconds=$(date -d "$created" +%s) || die "date de l'archive illisible : ${created}"
+created=$(date -d "@$created_seconds" '+%Y-%m-%d %H:%M')
+log "Archive ${archive}, créée le ${created} (il y a $((($(date +%s) - created_seconds) / 3600)) h)"
 
 # Mesures de restore-check.sql, « mesure=valeur », sur la base de production ou sur la base jetable.
 production_report() {
@@ -104,35 +117,30 @@ restore_into_scratch() {
         sleep 1
     done
     log "Restauration dans la base jetable"
-    restic_run -- dump --host "$BACKUP_HOST" "$snapshot" "$DUMP_PATH" \
-        | docker exec -i "$scratch" pg_restore -U restore -d restore --no-owner --no-privileges \
-            --exit-on-error --single-transaction
+    docker exec -i "$scratch" pg_restore -U restore -d restore --no-owner --no-privileges \
+        --exit-on-error --single-transaction <"$archive"
 }
 
+restore_into_scratch
+verify "$(scratch_report)" "$(production_report)" production
 if ! $production; then
-    restore_into_scratch
-    verify "$(scratch_report)" "$(production_report)" production
-    if [[ $requested == latest ]] && ((age_hours > MAX_LATEST_AGE_HOURS)); then
-        die "la dernière sauvegarde a ${age_hours} h : la sauvegarde de la nuit tourne-t-elle ?"
-    fi
-    log "Contrôle réussi : la sauvegarde ${snapshot} se restaure. Noter la date dans le runbook (« Tests de restauration »)."
+    log "Contrôle réussi : l'archive se restaure. Noter la date dans le runbook (« Tests de restauration »)."
     exit 0
 fi
 
 # --- Production ---------------------------------------------------------------------------------------------------
 # shellcheck disable=SC2016 # variable développée dans le conteneur
 database=$(db_exec sh -c 'printf %s "$POSTGRES_DB"')
-log "ATTENTION : la base de production « ${database} » va être REMPLACÉE par la sauvegarde ${snapshot}."
-log "Tout ce qui a été fait depuis le ${snapshot_time} sera perdu (inscriptions, comptes, envois)."
+log "ATTENTION : la base de production « ${database} » va être REMPLACÉE par l'archive du ${created}."
+log "Tout ce qui a été fait depuis le ${created} sera perdu (inscriptions, comptes, envois)."
 read -r -p "Pour confirmer, tapez le nom de la base (${database}) : " answer
 [[ $answer == "$database" ]] || die "confirmation incorrecte, rien n'a été modifié"
 
 log "Sauvegarde préalable de la base actuelle"
 pre_backup=""
-# Sans rétention : « forget » oublierait la sauvegarde du jour qu'on va restaurer.
-if "$script_dir/backup.sh" --no-forget; then
-    pre_backup=$(restic_run -- snapshots --json --host "$BACKUP_HOST" latest \
-        | grep -o '"short_id":"[^"]*"' | head -n 1 | cut -d'"' -f4)
+# Sans suppression des archives de plus de 30 jours : celle qu'on va restaurer en est peut-être une.
+if "$script_dir/backup.sh" --no-prune; then
+    pre_backup=$(latest_archive)
     log "Sauvegarde préalable : ${pre_backup}"
 else
     log "La sauvegarde préalable a échoué (base illisible ?)."
@@ -157,10 +165,10 @@ DROP DATABASE IF EXISTS :"db" WITH (FORCE);
 CREATE DATABASE :"db";
 SQL
 
-log "Restauration de la sauvegarde ${snapshot}"
+log "Restauration de l'archive"
 # shellcheck disable=SC2016 # variables développées dans le conteneur
-restic_run -- dump --host "$BACKUP_HOST" "$snapshot" "$DUMP_PATH" \
-    | db_pipe sh -c 'exec pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --exit-on-error --single-transaction'
+db_pipe sh -c 'exec pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --exit-on-error --single-transaction' \
+    <"$archive"
 verify "$(production_report)" "" ""
 
 log "Redémarrage de l'appli"
@@ -174,5 +182,5 @@ for attempt in $(seq 1 90); do
     ((attempt < 90)) || die "l'appli n'est pas « healthy » après 3 minutes (docker compose logs app)"
     sleep 2
 done
-log "Restauration terminée : base revenue au ${snapshot_time}, appli en service. Sauvegarde préalable : ${pre_backup:-aucune}."
+log "Restauration terminée : base revenue au ${created}, appli en service. Sauvegarde préalable : ${pre_backup:-aucune}."
 log "À faire : prévenir les coordinateurs (runbook), vérifier le planning et /sante."

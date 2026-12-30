@@ -22,7 +22,7 @@ Mets cette section à jour si elles changent.
 - `scripts/seed-dev.sh [--reset]` : données factices dans la base de développement (21 bénévoles, ~60 % des soirées des 4 premières semaines), idempotent ; `--reset` vide aussi la table d'envois ; refuse un autre projet Compose que `hiver-solidaire-dev` ou une base non migrée. Afficher le planning avec le `APP_CLOCK_OFFSET` qu'il indique. Testé par `SeedDevScriptTest` (même fichier SQL).
 - `docker build -t hiver-solidaire .` : image d'exécution (JRE 21, non-root)
 - `docker run --rm -v "$PWD:/mnt:ro" -w /mnt koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d -x deploy/*.sh scripts/*.sh` : shellcheck des scripts, sans avertissement (même image que la CI).
-- Scripts d'exploitation (`deploy/backup.sh`, `restore.sh`, `update.sh`, ADR-0015 et 0016) : testés par `BackupRestoreScriptTest` et `UpdateScriptTest`, qui lancent les vrais scripts (Docker Compose v2.24 ou plus requis) avec un dépôt restic local, un faux conteneur `app` et un faux service de ping. Procédures : `docs/exploitation/runbook.md`.
+- Scripts d'exploitation (`deploy/backup.sh`, `restore.sh`, `update.sh`, ADR-0015 et 0018) : testés par `BackupRestoreScriptTest` et `UpdateScriptTest`, qui lancent les vrais scripts (Docker Compose v2.24 ou plus requis) avec un dossier d'archives temporaire (`HS_BACKUP_DIR`), un faux conteneur `app` et un faux service de ping (`update.sh`). Procédures : `docs/exploitation/runbook.md`.
 - Déploiement : `deploy/README.md`
 
 ## Architecture

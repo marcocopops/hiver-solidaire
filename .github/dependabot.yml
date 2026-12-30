@@ -32,7 +32,7 @@ updates:
       # Le runtime reste en Java 21 (LTS) : un changement de version majeure se décide à la main.
       - dependency-name: "eclipse-temurin"
         versions: [">= 22"]
-  # Images des fichiers Compose : PostgreSQL et Mailpit (développement), PostgreSQL et restic (production).
+  # Images des fichiers Compose : PostgreSQL et Mailpit (développement), PostgreSQL (production).
   - package-ecosystem: docker-compose
     directories: ["/", "/deploy"]
     schedule:
