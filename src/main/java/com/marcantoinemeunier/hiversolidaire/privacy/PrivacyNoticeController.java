@@ -17,7 +17,7 @@ class PrivacyNoticeController {
 
     static final String PATH = "/donnees-personnelles";
 
-    /** Durée de conservation des sauvegardes, à reprendre de S6 ; d'ici là, la borne annoncée. */
+    /** Durée de conservation des sauvegardes, la même que RETENTION_DAYS de deploy/backup.sh (ADR-0018). */
     static final int BACKUP_DAYS = 30;
 
     private final SeasonSettingsService seasons;
